@@ -19,8 +19,10 @@
   `validate --original FILE [--previous FILE]...` and `template <return> --original`; in MCP:
   `validate_invoice` takes `original` and `previous_returns`, `get_template` takes `original`.
   The playground asks for the original invoice when you paste a return.
-- Nothing existing changes: `validate(input)` without a context behaves as before, and the mock
-  applies the same rules (its JOF-STA-005 line message now says "1 was sold", not "1 were sold").
+- `validate(input)` without a context behaves as before. The mock shares the new code, with two
+  small fixes: a resubmitted return is reported as JOF-STA-001 without also counting against its
+  own quantities, and JOF-STA-005 messages print rounded amounts ("31.2", not
+  "31.200000000000003") and say "1 was sold".
 
 ## 0.3.0
 
