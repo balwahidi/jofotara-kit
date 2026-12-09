@@ -1,7 +1,11 @@
-import { GOVERNORATES, RULE_MAP, VAT_RATES } from './rules.ts';
+import { EPS, finding, near, report } from './finding.ts';
+import { checkHistory } from './history.ts';
+import { GOVERNORATES, VAT_RATES } from './rules.ts';
 import type { Confidence, RuleId, Severity } from './rules.ts';
-import { NS, at, descendants, kids, parseXml, pathOf, qnameOf, text } from './xml.ts';
+import { NS, at, descendants, kids, parseXml, qnameOf, text } from './xml.ts';
 import type { El } from './xml.ts';
+
+export { EPS, finding, near, report };
 
 export interface Finding {
   rule: RuleId;
@@ -47,11 +51,38 @@ export interface Report {
   warnings: number;
   findings: Finding[];
   invoice?: InvoiceSummary;
+  /** Set when a return was checked against its original invoice (`validate`'s `context`). */
+  checkedAgainst?: { original: { id: string; uuid: string }; previousReturns: number };
 }
 
-/** Absolute amount tolerance in JOD (1 fils); a small relative term absorbs precision on large values. */
-export const EPS = 0.001;
-export const near = (a: number, b: number, abs = EPS) => Math.abs(a - b) <= abs + 1e-6 * Math.max(Math.abs(a), Math.abs(b));
+/** The documents a return (381) is checked against for the JOF-STA rules. */
+export interface ReturnContext {
+  /** The original invoice as it was accepted: XML, a `{"invoice": base64}` body, or base64. */
+  original: string;
+  /** Returns already accepted against the same original, in any order. */
+  previousReturns?: readonly string[];
+}
+
+export type ReturnContextErrorCode =
+  | 'not-a-return'
+  | 'original-unreadable'
+  | 'original-not-invoice'
+  | 'previous-unreadable'
+  | 'previous-not-return'
+  | 'previous-other-invoice';
+
+/** The `context` given to `validate` cannot be used, so the return was not checked against it. */
+export class ReturnContextError extends Error {
+  override name = 'ReturnContextError';
+  readonly code: ReturnContextErrorCode;
+  /** Position in `previousReturns`, for the `previous-*` codes. */
+  readonly index: number | undefined;
+  constructor(code: ReturnContextErrorCode, message: string, index?: number) {
+    super(message);
+    this.code = code;
+    this.index = index;
+  }
+}
 
 export const ORDER = [
   'cbc:ProfileID', 'cbc:ID', 'cbc:UUID', 'cbc:IssueDate', 'cbc:InvoiceTypeCode', 'cbc:Note',
@@ -69,16 +100,6 @@ const AMOUNT_NAMES = new Set([
 const TRACKS: Record<string, InvoiceSummary['track']> = { 1: 'income', 2: 'sales', 3: 'special' };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DECIMAL = /^\d+(\.\d+)?$/;
-
-export function finding(rule: RuleId, message: string, el?: El): Finding {
-  const { severity, confidence, source, fix } = RULE_MAP[rule];
-  return { rule, severity, confidence, ...(source ? { source } : {}), message, ...(el ? { path: pathOf(el) } : {}), fix };
-}
-
-export function report(findings: Finding[], invoice?: InvoiceSummary): Report {
-  const errors = findings.filter((f) => f.severity === 'error').length;
-  return { ok: errors === 0, errors, warnings: findings.length - errors, findings, ...(invoice ? { invoice } : {}) };
-}
 
 type Decoded = { xml?: string; findings: Finding[] };
 
@@ -107,11 +128,55 @@ export function decodeEnvelope(body: string): Decoded {
     : { findings: [finding('JOF-ENV-001', 'Request body has no "invoice" string field.')] };
 }
 
-/** Validate raw XML, a JSON request body, or a bare base64 string. */
-export function validate(input: string): Report {
+/**
+ * Validate raw XML, a JSON request body, or a bare base64 string.
+ *
+ * Pass `context` with a return (381) to also run the JOF-STA rules against its original invoice and
+ * the returns already accepted against it. Throws `ReturnContextError` if the context cannot be used.
+ */
+export function validate(input: string, context?: ReturnContext): Report {
   const s = input.replace(/^\uFEFF/, '').trim();
   const decoded: Decoded = s.startsWith('<') ? { xml: s, findings: [] } : s.startsWith('{') ? decodeEnvelope(s) : decodeBase64(s);
-  return decoded.xml === undefined ? report(decoded.findings) : validateXml(decoded.xml);
+  const result = decoded.xml === undefined ? report(decoded.findings) : validateXml(decoded.xml);
+  return context ? withReturnContext(result, context) : result;
+}
+
+function summaryOf(input: string, unreadable: ReturnContextErrorCode, what: string, index?: number): InvoiceSummary {
+  const r = validate(input);
+  if (r.invoice) return r.invoice;
+  const why = r.findings.find((f) => f.severity === 'error')?.message ?? 'no document ID, UUID or type code';
+  throw new ReturnContextError(unreadable, `${what} could not be read: ${why}`, index);
+}
+
+function withReturnContext(result: Report, context: ReturnContext): Report {
+  const doc = result.invoice;
+  // An unreadable document already fails on its own findings; there is nothing to compare.
+  if (!doc) return result;
+  if (doc.kind !== 'credit-note') {
+    throw new ReturnContextError('not-a-return', `Only a return (381) is checked against an original; "${doc.id}" is an invoice (388).`);
+  }
+  const original = summaryOf(context.original, 'original-unreadable', 'The original invoice');
+  if (original.kind !== 'invoice') {
+    throw new ReturnContextError('original-not-invoice', `The original must be an invoice (388); "${original.id}" is a return (381).`);
+  }
+  const previous = (context.previousReturns ?? []).map((input, i) => {
+    const what = `Earlier return ${i + 1}`;
+    const prev = summaryOf(input, 'previous-unreadable', what, i);
+    if (prev.kind !== 'credit-note') {
+      throw new ReturnContextError('previous-not-return', `${what} ("${prev.id}") is an invoice, not a return (381).`, i);
+    }
+    if (prev.billingReference?.uuid !== original.uuid) {
+      throw new ReturnContextError('previous-other-invoice', `${what} ("${prev.id}") returns against UUID ${prev.billingReference?.uuid ?? '(none)'}, not the original ${original.uuid}.`, i);
+    }
+    return prev;
+  });
+  // The same return given twice is one accepted document, as in the mock's store (keyed by UUID).
+  const unique = [...new Map(previous.map((p) => [p.uuid, p])).values()];
+  const history = checkHistory(doc, [original, ...unique], (uuid) => `BillingReference UUID ${uuid} is not the original invoice's UUID (${original.uuid}).`);
+  return {
+    ...report([...result.findings, ...history], doc),
+    checkedAgainst: { original: { id: original.id, uuid: original.uuid }, previousReturns: unique.length },
+  };
 }
 
 const num = (el?: El): number => {

@@ -26,6 +26,7 @@ npx jofotara-kit template income-credit-note   # 381/011 partial income return
 npx jofotara-kit template receivable-invoice   # 388/022 (receivable-credit-note: 381/022)
 npx jofotara-kit template income-receivable-invoice   # 388/021 (income-receivable-credit-note: 381/021)
 npx jofotara-kit validate out/*.xml            # lint XML (also accepts {"invoice": base64} bodies)
+npx jofotara-kit validate RET-2.xml --original INV-1.xml --previous RET-1.xml   # return vs its invoice + earlier returns (JOF-STA)
 npx jofotara-kit rules                         # every rule with its manual page
 npx jofotara-kit serve --port 8080             # local mock of POST /core/invoices/
 npx jofotara-kit send INV-1.xml RET-1.xml      # send in order to the mock; classify each answer
@@ -46,7 +47,9 @@ Workflow:
    from `jofotara-kit`; in any other stack write the sale as JSON and run `jofotara-kit build`. Both
    handle tax-inclusive prices, discount spreading, S/Z/O, buyer rules and partial returns, and throw
    a `BuildError` whose `code` is the rule the input would break. Returns take the stored original XML
-   plus earlier returns. Special sales (013/023) are built from the manual but not verified live.
+   plus earlier returns; validate a return with `--original` / `--previous` (MCP: `original`,
+   `previous_returns`) so over-returns and mismatched lines fail before sending. Special sales
+   (013/023) are built from the manual but not verified live.
 2. If the user's code must render XML itself, generate the matching template and treat its
    structure as the contract; only values change. Map their data model with [reference.md](reference.md).
 3. **Validate every XML your code produces** (`jofotara-kit validate`) and add it to tests/CI. Fix every error.

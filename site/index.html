@@ -60,6 +60,24 @@
         <textarea id="input" dir="ltr" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-describedby="privacy drop-hint input-message"></textarea>
         <p id="drop-hint" class="hint" data-i18n="dropHint">يمكنك أيضاً إفلات ملف داخل المربع.</p>
         <p id="input-message" class="input-message" role="alert"></p>
+
+        <section id="context" class="context" aria-labelledby="context-heading" hidden>
+          <div class="column-head">
+            <h3 id="context-heading" data-i18n="contextHeading">الفاتورة الأصلية والإرجاعات السابقة</h3>
+            <div class="toolbar">
+              <label class="button file-button">
+                <span data-i18n="openFile">فتح ملف</span>
+                <input type="file" id="original-file" data-i18n-label="openOriginalFile" aria-label="فتح ملف الفاتورة الأصلية" accept=".xml,.json,.txt,application/xml,text/xml,application/json,text/plain" class="visually-hidden">
+              </label>
+            </div>
+          </div>
+          <p id="context-intro" class="context-intro" data-i18n="contextIntro">يُقارَن الإرجاع بالفاتورة التي صدر عنها وبالإرجاعات التي سبقته عليها، فتُطبَّق 8 قواعد إضافية.</p>
+          <label for="original" class="input-label" data-i18n="originalLabel">الفاتورة الأصلية: XML أو جسم الطلب أو base64</label>
+          <textarea id="original" class="textarea-short" dir="ltr" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-describedby="context-intro original-message"></textarea>
+          <p id="original-message" class="input-message" role="alert"></p>
+          <ol id="previous" class="previous"></ol>
+          <button type="button" id="add-previous" class="button button-quiet" data-i18n="addPrevious">أضف إرجاعاً سابقاً</button>
+        </section>
       </section>
 
       <section class="board" id="board" aria-labelledby="results-heading">

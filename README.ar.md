@@ -138,6 +138,30 @@ const ret = buildCreditNote({
 
 **ضريبة المبيعات الخاصة (013/023)** مبنية وفق معادلات الدليل (الصفحات 56–80)، لكنها لم تُجرَّب بعدُ على النظام الحقيقي، ويذكر المنشئ ذلك في `warnings`.
 
+### التحقق من الإرجاع مقابل الفاتورة الأصلية
+
+يفحص `validate` وحده فاتورة الإرجاع (381) كمستند مستقل، فلا يعرف إن كانت تطابق الفاتورة التي تشير إليها، ولا إن كانت إرجاعات سابقة قد استنفدت كمية سطر ما. أعطه الفاتورة الأصلية والإرجاعات المقبولة عليها سابقاً، فيطبّق أيضاً قواعد السجل التي يطبّقها خادم المحاكاة: JOF-STA-001 و002 و003 و004 و005 و007 و008 و009 (تكرار المستند أو رقمه، والإشارة إلى الأصل، ونوع الفاتورة، والسطور، والتاريخ، وإرجاع كمية أكبر مما بيع).
+
+</div>
+
+```bash
+npx jofotara-kit validate RET-1002.xml --original INV-1001.xml --previous RET-1001.xml
+
+# للتجربة بالنماذج:
+npx jofotara-kit template credit-note > r.xml
+npx jofotara-kit template credit-note --original > inv.xml
+npx jofotara-kit validate r.xml --original inv.xml
+```
+
+```ts
+const report = validate(returnXml, { original: invoiceXml, previousReturns: [earlierReturnXml] });
+report.checkedAgainst;   // { original: { id, uuid }, previousReturns: 1 }
+```
+
+<div dir="rtl">
+
+يمكن تكرار `--previous`، ولا يُقبل دون `--original`. كل مستند قد يكون XML أو جسم الطلب أو base64. إن تعذّر استخدام هذه المستندات (كأن يكون المستند فاتورة لا إرجاعاً، أو تتعذّر قراءة أحد الملفات، أو يكون الأصل إرجاعاً، أو يعود إرجاع سابق إلى فاتورة أخرى) يرمي `validate` خطأ `ReturnContextError` له رمز `code`، ويخرج سطر الأوامر بالرمز 2 مع اسم الملف. أما `validate(input)` دون هذه المستندات فيعمل كما كان. وفي خادم MCP تقبل الأداة `validate_invoice` الحقلين `original` و`previous_returns`، وتقبل `get_template` الخيار `original: true`.
+
 ## الاستخدام من أي لغة برمجة
 
 يأخذ الأمر `jofotara-kit build` الحقول نفسها بصيغة JSON، فيمكن استدعاؤه من PHP أو .NET أو Python أو Java:

@@ -354,6 +354,12 @@ html:lang(ar) h1 { font-weight: 700; font-size: clamp(1.375rem, 1.1rem + 0.7vw, 
   padding: clamp(1.25rem, 2.4vw, 2rem);
   padding-inline-start: 3.75rem;
 }
+/* with a return's original and earlier returns the sheet outgrows the screen; a pinned sheet
+   would hide its lower half, so it scrolls with the page instead */
+.exhibit:has(.context:not([hidden])) {
+  position: relative;
+  top: auto;
+}
 .exhibit::before {
   content: "";
   position: absolute;
@@ -380,7 +386,8 @@ html:lang(ar) h1 { font-weight: 700; font-size: clamp(1.375rem, 1.1rem + 0.7vw, 
   padding-block-end: 0.625rem;
   border-block-end: 2px solid var(--ink);
 }
-.column-head h2 {
+.column-head h2,
+.column-head h3 {
   flex: 1 0 auto;
   font: 700 1.125rem/1.3 var(--display);
   font-stretch: 85%;
@@ -482,6 +489,40 @@ textarea.dragging { background-color: var(--leaf); border: 1px dashed var(--ink)
   color: var(--vermilion);
 }
 .input-message:not(:empty) { margin-block-start: 0.5rem; }
+
+/* the return's context: its original invoice and the returns already issued against it */
+.context { margin-block-start: 2rem; }
+.context-intro {
+  max-inline-size: 60ch;
+  margin-block-end: 0.75rem;
+  font: 400 0.875rem/1.55 var(--display);
+  color: var(--ink-2);
+}
+.textarea-short { block-size: 9rem; }
+.previous {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.25rem 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.previous:empty { display: none; }
+.previous:empty + .button { margin-block-start: 1rem; }
+.previous-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-end: 0.375rem;
+}
+.verdict-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-block-start: 0.75rem;
+}
+.verdict-context .verdict-note { margin: 0; }
 
 /* ---------- the open section's board, and the acetate leaf on it ---------- */
 

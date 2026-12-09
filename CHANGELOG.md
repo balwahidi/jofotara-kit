@@ -11,7 +11,16 @@
 - **Docker image:** `ghcr.io/balwahidi/jofotara-kit` runs the CLI without Node.js, for PHP, .NET,
   Python or Java projects. With no arguments it starts the mock on port 8080. Images are built
   for amd64 and arm64.
-- The library and the CLI are unchanged.
+- **Check a return against its original.** `validate(input, { original, previousReturns })` also
+  runs JOF-STA-001/002/003/004/005/007/008/009 on a return, against its original invoice and the
+  returns already accepted against it; until now these ran only inside the mock. The report gains
+  `checkedAgainst`, and a context that cannot be used throws `ReturnContextError` with a `code`.
+  `TEMPLATE_ORIGINALS` gives the invoice behind each return template. In the CLI:
+  `validate --original FILE [--previous FILE]...` and `template <return> --original`; in MCP:
+  `validate_invoice` takes `original` and `previous_returns`, `get_template` takes `original`.
+  The playground asks for the original invoice when you paste a return.
+- Nothing existing changes: `validate(input)` without a context behaves as before, and the mock
+  applies the same rules (its JOF-STA-005 line message now says "1 was sold", not "1 were sold").
 
 ## 0.3.0
 

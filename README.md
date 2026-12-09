@@ -201,6 +201,40 @@ npx jofotara-kit send INV-1001.xml RET-1001.xml           # goes to the mock by 
 the `JOFOTARA_CLIENT_ID` and `JOFOTARA_SECRET_KEY` environment variables. Exit status: 0 accepted,
 1 rejected or not sent, 3 unknown.
 
+## Check a return against its original
+
+On its own, `validate` checks a return (381) as a document. It cannot tell whether the return
+matches the invoice it refers to, or whether earlier returns already used up a line. Give it the
+original invoice and the returns already accepted against it, and it also runs the history rules
+the mock applies: JOF-STA-001, 002, 003, 004, 005, 007, 008 and 009 (duplicate document or number,
+reference to the original, type name, lines, date, and quantities returned beyond what was sold).
+
+```bash
+npx jofotara-kit validate RET-1002.xml --original INV-1001.xml --previous RET-1001.xml
+```
+
+`--previous` may be repeated and needs `--original`. To try it with the samples:
+
+```bash
+npx jofotara-kit template credit-note > r.xml
+npx jofotara-kit template credit-note --original > inv.xml
+npx jofotara-kit validate r.xml --original inv.xml
+```
+
+```ts
+import { ReturnContextError, validate } from 'jofotara-kit';
+
+const report = validate(returnXml, { original: invoiceXml, previousReturns: [earlierReturnXml] });
+report.checkedAgainst;   // { original: { id, uuid }, previousReturns: 1 }
+```
+
+Each string may be XML, a request body, or base64. If the context cannot be used (for example the
+document is an invoice, a file cannot be read, the original is a return, or an earlier return
+belongs to another invoice),
+`validate` throws a `ReturnContextError` with a `code`, and the CLI exits 2 naming the file.
+`validate(input)` without a context behaves as before. In MCP, `validate_invoice` takes `original`
+and `previous_returns`, and `get_template` takes `original: true`.
+
 ## MCP server
 
 Give any MCP client (Claude Code, Cursor, Devin, Windsurf, …) direct access to the validator:
@@ -230,9 +264,9 @@ Or copy [`skills/jofotara`](skills/jofotara) into your agent's skills folder
 |---|---|
 | `build [input.json] [--body \| --json]` | Build an invoice or return from JSON (see [Build documents](#build-documents)). Reads stdin if no file. Exit 1 on build errors. |
 | `send <files...> [--production \| --base-url URL] [--json] [--timeout MS] [--no-validate]` | Send documents in order and classify each answer (see [Send documents](#send-documents)). Mock by default; credentials from the environment. |
-| `validate [files...] [--json]` | Validate XML, a `{"invoice": base64}` request body, or bare base64. Reads stdin if no files. Exit 1 on errors. |
+| `validate [files...] [--json] [--original FILE [--previous FILE]...]` | Validate XML, a `{"invoice": base64}` request body, or bare base64. Reads stdin if no files. With `--original`, also check a return against its original and earlier returns (see [Check a return against its original](#check-a-return-against-its-original)). Exit 1 on errors, 2 if the document is not a return or the original or earlier returns cannot be used. |
 | `serve [--port] [--host] [--client-id] [--secret-key] [--reject-status]` | Run the mock. With `--client-id/--secret-key` only those credentials pass. `--reject-status 200` tests "HTTP 200 but rejected" handling. |
-| `template <name> [--body]` | Print a sample XML, or its JSON request body. Names below. |
+| `template <name> [--body] [--original]` | Print a sample XML, or its JSON request body. Names below. For a return sample, `--original` prints the invoice it was issued against. |
 | `rules [--json]` | List every rule. |
 | `mcp` | MCP server over stdio. |
 

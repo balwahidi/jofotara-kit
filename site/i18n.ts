@@ -1,5 +1,28 @@
 import type { DivisionKey } from './divisions.ts';
 
+import type { ReturnContextErrorCode } from '../src/validate.ts';
+
+/** Arabic counted noun: 0, 1 and 2 have their own forms; 3–10 take the plural, 11 and up the singular accusative. */
+function arCount(n: number, forms: { zero: string; one: string; two: string; few: (n: number) => string; many: (n: number) => string }): string {
+  if (n === 0) return forms.zero;
+  if (n === 1) return forms.one;
+  if (n === 2) return forms.two;
+  const tail = n % 100;
+  return tail >= 3 && tail <= 10 ? forms.few(n) : forms.many(n);
+}
+
+const arEarlier = (n: number) =>
+  arCount(n, {
+    zero: 'من دون إرجاعات سابقة',
+    one: 'وإرجاع سابق واحد',
+    two: 'وإرجاعَين سابقَين',
+    few: (k) => `و${k} إرجاعات سابقة`,
+    many: (k) => `و${k} إرجاعاً سابقاً`,
+  });
+
+const arRules = (n: number) =>
+  arCount(n, { zero: 'أي قاعدة', one: 'قاعدة واحدة', two: 'قاعدتان', few: (k) => `${k} قواعد`, many: (k) => `${k} قاعدة` });
+
 export type Lang = 'en' | 'ar';
 
 const en = {
@@ -25,6 +48,7 @@ const en = {
   examples: 'Example',
   examplesPlaceholder: 'Load an example…',
   openFile: 'Open file',
+  openOriginalFile: 'Open file for the original invoice',
   clear: 'Clear',
   dropHint: 'You can also drop a file on the box.',
   resultsHeading: 'Result',
@@ -35,6 +59,7 @@ const en = {
   tooLarge: 'The document is larger than 5 MB',
   checkFailed: 'The checker stopped on this input, possibly because it is nested too deeply.',
   couldNotCheck: "Couldn't check",
+  couldNotCompare: "Couldn't compare",
   readError: 'The file could not be read',
   ok: 'No problems found',
   okWarnings: 'Passes with warnings',
@@ -86,6 +111,27 @@ const en = {
   copied: 'Copied',
   copyFailed: 'Copy failed',
   copyNote: 'Check the report for tax numbers or names before sharing it.',
+  contextHeading: 'Original invoice and earlier returns',
+  contextIntro: 'A return is compared with the invoice it returns from and the returns already issued against it. This runs 8 more rules.',
+  originalLabel: 'Original invoice: XML, request body or base64',
+  previousLabel: (n: number) => `Earlier return ${n}`,
+  removePrevious: (n: number) => `Remove earlier return ${n}`,
+  remove: 'Remove',
+  addPrevious: 'Add an earlier return',
+  contextErrors: {
+    'not-a-return': () => 'Only a return (381) is compared with an original invoice.',
+    'original-unreadable': () => 'The original invoice could not be read. Paste its XML, request body or base64.',
+    'original-not-invoice': () => 'This is a return (381). Paste the invoice (388) it returns from.',
+    'previous-unreadable': (n: number) => `Earlier return ${n} could not be read. Paste its XML, request body or base64.`,
+    'previous-not-return': (n: number) => `Earlier return ${n} is an invoice (388), not a return (381).`,
+    'previous-other-invoice': (n: number) => `Earlier return ${n} was issued against a different invoice, not this original.`,
+  } as Record<ReturnContextErrorCode, (n: number) => string>,
+  contextIgnored: 'The return was checked on its own; fix the problem shown under the original invoice and earlier returns to compare them.',
+  checkedAgainst: (id: string, n: number) =>
+    `Checked against original invoice ${id} and ${n === 0 ? 'no' : n} earlier ${n === 1 ? 'return' : 'returns'}.`,
+  notCompared: (n: number) => `Not compared with the original invoice, so ${n} return rules were skipped.`,
+  addOriginal: 'Add the original invoice',
+  goToOriginal: 'Go to the original invoice',
   pipelineHeading: 'Run the same checks in your pipeline',
   pipelineValidate: 'validate files in CI or before sending',
   pipelineDocker: 'the same check with Docker',
@@ -115,6 +161,7 @@ const en = {
     'income-receivable-invoice': 'Income invoice, receivable (388 / 021)',
     'income-receivable-credit-note': 'Income return, receivable (381 / 021)',
     faulty: 'Sales invoice with mistakes (to try the checker)',
+    'faulty-return': 'Return with mistakes, with its original and an earlier return',
   } as Record<string, string>,
 };
 
@@ -143,6 +190,7 @@ const ar: Strings = {
   examples: 'مثال',
   examplesPlaceholder: 'حمّل مثالاً جاهزاً…',
   openFile: 'فتح ملف',
+  openOriginalFile: 'فتح ملف الفاتورة الأصلية',
   clear: 'مسح',
   dropHint: 'يمكنك أيضاً إفلات ملف داخل المربع.',
   resultsHeading: 'النتيجة',
@@ -153,6 +201,7 @@ const ar: Strings = {
   tooLarge: 'المستند أكبر من 5 ميغابايت',
   checkFailed: 'توقّف الفاحص عند هذا النص، ربما لأنه متداخل بعمق كبير.',
   couldNotCheck: 'تعذّر الفحص',
+  couldNotCompare: 'تعذّرت المقارنة',
   readError: 'تعذّرت قراءة الملف',
   ok: 'لا توجد مشكلات',
   okWarnings: 'يجتاز الفحص مع تنبيهات',
@@ -204,6 +253,26 @@ const ar: Strings = {
   copied: 'تم النسخ',
   copyFailed: 'تعذّر النسخ',
   copyNote: 'قبل مشاركة التقرير تأكّد من خلوّه من الأرقام الضريبية والأسماء.',
+  contextHeading: 'الفاتورة الأصلية والإرجاعات السابقة',
+  contextIntro: 'يُقارَن الإرجاع بالفاتورة التي صدر عنها وبالإرجاعات التي سبقته عليها، فتُطبَّق 8 قواعد إضافية.',
+  originalLabel: 'الفاتورة الأصلية: XML أو جسم الطلب أو base64',
+  previousLabel: (n) => `إرجاع سابق ${n}`,
+  removePrevious: (n) => `احذف الإرجاع السابق ${n}`,
+  remove: 'حذف',
+  addPrevious: 'أضف إرجاعاً سابقاً',
+  contextErrors: {
+    'not-a-return': () => 'المقارنة بالفاتورة الأصلية خاصة بمستندات الإرجاع (381).',
+    'original-unreadable': () => 'تعذّرت قراءة الفاتورة الأصلية. الصق نص XML أو جسم الطلب أو base64.',
+    'original-not-invoice': () => 'هذا مستند إرجاع (381)، والمطلوب هنا الفاتورة (388) التي صدر عنها.',
+    'previous-unreadable': (n) => `تعذّرت قراءة الإرجاع السابق ${n}. الصق نص XML أو جسم الطلب أو base64.`,
+    'previous-not-return': (n) => `الإرجاع السابق ${n} فاتورة (388) وليس إرجاعاً (381).`,
+    'previous-other-invoice': (n) => `الإرجاع السابق ${n} صادر عن فاتورة أخرى غير هذه الفاتورة الأصلية.`,
+  },
+  contextIgnored: 'فُحص الإرجاع وحده. عالِج المشكلة المذكورة في قسم الفاتورة الأصلية والإرجاعات السابقة لتتمّ المقارنة.',
+  checkedAgainst: (id, n) => `فُحص مقابل الفاتورة الأصلية ⁦${id}⁩ ${arEarlier(n)}.`,
+  notCompared: (n) => `لم يُقارَن بالفاتورة الأصلية، لذلك لم تُطبَّق ${arRules(n)} خاصة بالإرجاع.`,
+  addOriginal: 'أضف الفاتورة الأصلية',
+  goToOriginal: 'انتقل إلى الفاتورة الأصلية',
   pipelineHeading: 'شغّل نفس الفحص في مشروعك',
   pipelineValidate: 'افحص الملفات في CI أو قبل الإرسال',
   pipelineDocker: 'نفس الفحص عبر Docker',
@@ -233,6 +302,7 @@ const ar: Strings = {
     'income-receivable-invoice': 'فاتورة دخل ذمم (388 / 021)',
     'income-receivable-credit-note': 'إرجاع دخل ذمم (381 / 021)',
     faulty: 'فاتورة مبيعات فيها أخطاء (للتجربة)',
+    'faulty-return': 'إرجاع فيه أخطاء، مع فاتورته الأصلية وإرجاع سابق',
   },
 };
 

@@ -1,17 +1,32 @@
 import { RULES, RULE_MAP } from '../src/rules.ts';
 import type { Rule, RuleId } from '../src/rules.ts';
-import { TEMPLATES } from '../src/templates.ts';
-import { validate } from '../src/validate.ts';
-import type { Finding, InvoiceSummary, Report } from '../src/validate.ts';
-import { DIVISIONS, RULE_COUNTS, divisionOf, faultyInvoice } from './divisions.ts';
+import { TEMPLATES, TEMPLATE_ORIGINALS } from '../src/templates.ts';
+import { ReturnContextError, validate } from '../src/validate.ts';
+import type { Finding, InvoiceSummary, Report, ReturnContextErrorCode } from '../src/validate.ts';
+import { DIVISIONS, RULE_COUNTS, divisionOf, faultyInvoice, faultyReturn } from './divisions.ts';
 import type { DivisionKey } from './divisions.ts';
 import { STRINGS } from './i18n.ts';
 import type { Lang, Strings } from './i18n.ts';
-import { plainReport } from './report.ts';
+import { RETURN_CONTEXT_RULES, plainReport } from './report.ts';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const LANG_KEY = 'jofotara-kit.lang';
-const EXAMPLES: Record<string, () => string> = { ...TEMPLATES, faulty: faultyInvoice };
+/** Each example is a document, and for returns the invoice it returns from and any earlier returns. */
+interface Example {
+  document: string;
+  original?: string;
+  previousReturns?: string[];
+}
+const EXAMPLES: Record<string, () => Example> = {
+  ...Object.fromEntries(
+    Object.entries(TEMPLATES).map(([name, make]) => {
+      const original = TEMPLATE_ORIGINALS[name as keyof typeof TEMPLATE_ORIGINALS];
+      return [name, () => ({ document: make(), original: original?.() })];
+    }),
+  ),
+  faulty: () => ({ document: faultyInvoice() }),
+  'faulty-return': faultyReturn,
+};
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const input = $<HTMLTextAreaElement>('input');
@@ -27,6 +42,25 @@ const rulesDetails = $<HTMLDetailsElement>('rules');
 const rulesFilter = $<HTMLInputElement>('rules-filter');
 const rulesTable = $<HTMLTableElement>('rules-table');
 const rulesNone = $<HTMLParagraphElement>('rules-none');
+const contextSection = $<HTMLElement>('context');
+const original = $<HTMLTextAreaElement>('original');
+const originalMessage = $<HTMLParagraphElement>('original-message');
+const originalFile = $<HTMLInputElement>('original-file');
+const previousList = $<HTMLOListElement>('previous');
+const addPrevious = $<HTMLButtonElement>('add-previous');
+
+/** One earlier return: its own textarea, remove button and message line. */
+interface Previous {
+  item: HTMLLIElement;
+  label: HTMLLabelElement;
+  textarea: HTMLTextAreaElement;
+  remove: HTMLButtonElement;
+  message: HTMLParagraphElement;
+}
+const previous: Previous[] = [];
+let previousSerial = 0;
+/** Why the context couldn't be used: shown under the original (index undefined) or under earlier return `index`. */
+let contextError: { code: ReturnContextErrorCode; index?: number } | undefined;
 
 let lang: Lang = pickLang();
 let t: Strings = STRINGS[lang];
@@ -113,6 +147,8 @@ function applyLanguage() {
   fillExamples();
   renderRules();
   message.textContent = messageKey ? t[messageKey] : '';
+  renumberPrevious();
+  showContextError();
   render();
 }
 
@@ -278,6 +314,7 @@ function showRule(id: string) {
 // ---------- results ----------
 
 function render() {
+  updateContextVisibility();
   updateTabs(current);
   const flagged = flaggedKeys(current);
   rail.classList.toggle('checked', current !== undefined);
@@ -294,17 +331,20 @@ function render() {
     return;
   }
   const r = current;
-  const status = !r.ok ? 'fail' : r.warnings > 0 ? 'warn' : 'ok';
-  const word = status === 'ok' ? t.ok : status === 'warn' ? t.okWarnings : t.fail;
+  const notCompared = r.invoice?.kind === 'credit-note' && !r.checkedAgainst;
+  // A return whose own rules pass but whose original could not be used has not been fully checked.
+  const status = !r.ok ? 'fail' : contextError ? 'none' : r.warnings > 0 ? 'warn' : 'ok';
+  const word = status === 'ok' ? t.ok : status === 'warn' ? t.okWarnings : status === 'none' ? t.couldNotCompare : t.fail;
   // Screen readers hear only this summary, not the whole report on every keystroke.
-  statusLine.textContent = `${word}. ${t.counts(r.errors, r.warnings)}`;
+  statusLine.textContent = `${word}. ${t.counts(r.errors, r.warnings)}${notCompared ? `. ${t.notCompared(RETURN_CONTEXT_RULES)}` : ''}`;
   const touched = new Set(r.findings.map((f) => divisionOf(f.rule))).size;
   const verdict = el(
     'div',
     { class: `verdict verdict-${status}`, id: 'verdict', tabindex: '-1' },
     heading(word),
     el('p', { class: 'verdict-counts' }, t.counts(r.errors, r.warnings), touched ? ` · ${t.spread(touched, DIVISIONS.length)}` : ''),
-    r.ok && el('p', { class: 'verdict-note' }, t.passNote),
+    status !== 'fail' && status !== 'none' && el('p', { class: 'verdict-note' }, t.passNote),
+    contextLine(r),
     copyBlock(),
   );
   results.replaceChildren(verdict, ...errata(r.findings), r.invoice ? documentSummary(r.invoice) : '');
@@ -313,6 +353,30 @@ function render() {
 /** The result column's heading is the verdict itself; "Result:" is only spoken. */
 function heading(text: string): HTMLHeadingElement {
   return el('h2', { id: 'results-heading', class: 'verdict-word' }, el('span', { class: 'visually-hidden' }, `${t.resultsHeading}: `), text);
+}
+
+/** For a return: what it was compared with, or that the comparison was skipped and how to add it. */
+function contextLine(r: Report): HTMLElement | undefined {
+  if (r.invoice?.kind !== 'credit-note') return undefined;
+  if (r.checkedAgainst) {
+    const id = r.checkedAgainst.original.id || '—';
+    return el('p', { class: 'verdict-note' }, t.checkedAgainst(id, r.checkedAgainst.previousReturns));
+  }
+  const add = el('button', { type: 'button', class: 'button button-quiet' }, contextError ? t.goToOriginal : t.addOriginal);
+  add.addEventListener('click', () => {
+    contextSection.hidden = false;
+    // Go to the box whose message explains the problem: an earlier return, or the original.
+    const e = contextError;
+    const box = (e?.code.startsWith('previous-') && e.index !== undefined && previous[e.index]?.textarea) || original;
+    box.scrollIntoView({ block: 'center', behavior: smooth() });
+    box.focus({ preventScroll: true });
+  });
+  return el(
+    'div',
+    { class: 'verdict-context' },
+    el('p', { class: 'verdict-note' }, t.notCompared(RETURN_CONTEXT_RULES), contextError ? ` ${t.contextIgnored}` : ''),
+    add,
+  );
 }
 
 function failedState(reason: string): HTMLElement {
@@ -499,12 +563,106 @@ function check() {
       // Never leave an earlier "No problems found" on screen for a document that wasn't checked.
       current = undefined;
       setMessage('checkFailed');
+      setContextError(undefined);
       render();
       return;
     }
   }
   setMessage(undefined);
+  // Set the context message once per check, so an unchanged alert is not announced again on every keystroke.
+  setContextError(current?.invoice?.kind === 'credit-note' && original.value.trim() !== '' ? checkWithContext(value) : undefined);
   render();
+}
+
+/** Compare a return with its original and earlier returns; on an unusable context keep the plain result and say why. */
+function checkWithContext(value: string): typeof contextError {
+  const filled = previous.map((p, i) => ({ i, value: p.textarea.value })).filter((p) => p.value.trim() !== '');
+  try {
+    current = validate(value, { original: original.value, previousReturns: filled.map((p) => p.value) });
+    return undefined;
+  } catch (e) {
+    if (!(e instanceof ReturnContextError)) return undefined;
+    // The validator counts only the earlier returns it was given; map back to the box on screen.
+    const index = e.index === undefined ? undefined : filled[e.index]?.i;
+    return { code: e.code, index };
+  }
+}
+
+function setContextError(error: typeof contextError) {
+  contextError = error;
+  showContextError();
+}
+
+/** role=alert lines are announced when their text changes, so only touch them when it does. */
+function say(node: HTMLElement, text: string) {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+function showContextError() {
+  const e = contextError;
+  const onPrevious = e !== undefined && e.code.startsWith('previous-') && e.index !== undefined;
+  say(originalMessage, e && !onPrevious ? t.contextErrors[e.code](0) : '');
+  previous.forEach((p, i) => {
+    say(p.message, e && onPrevious && e.index === i ? t.contextErrors[e.code](i + 1) : '');
+  });
+}
+
+/** The context section shows for a return, or once something has been put in it. */
+function updateContextVisibility() {
+  const isReturn = current?.invoice?.kind === 'credit-note';
+  contextSection.hidden = !(isReturn || original.value.trim() !== '' || previous.some((p) => p.textarea.value.trim() !== ''));
+}
+
+function scheduleCheck(size: number) {
+  clearTimeout(timer);
+  // Large documents take a moment to check; wait for a longer pause in typing.
+  timer = setTimeout(check, size > 500_000 ? 1000 : 250);
+}
+
+function renumberPrevious() {
+  previous.forEach((p, i) => {
+    p.label.textContent = t.previousLabel(i + 1);
+    p.remove.textContent = t.remove;
+    p.remove.setAttribute('aria-label', t.removePrevious(i + 1));
+  });
+}
+
+function addPreviousReturn(value = ''): Previous {
+  const id = `previous-${++previousSerial}`;
+  const label = el('label', { for: id, class: 'input-label' });
+  const message = el('p', { id: `${id}-message`, class: 'input-message', role: 'alert' });
+  const textarea = el('textarea', {
+    id,
+    class: 'textarea-short',
+    dir: 'ltr',
+    spellcheck: 'false',
+    autocomplete: 'off',
+    autocapitalize: 'off',
+    wrap: 'off',
+    'aria-describedby': `${id}-message`,
+  });
+  textarea.value = value;
+  const remove = el('button', { type: 'button', class: 'button button-quiet' });
+  const item = el('li', {}, el('div', { class: 'previous-head' }, label, remove), textarea, message);
+  const entry: Previous = { item, label, textarea, remove, message };
+  textarea.addEventListener('input', () => scheduleCheck(textarea.value.length));
+  remove.addEventListener('click', () => {
+    previous.splice(previous.indexOf(entry), 1);
+    item.remove();
+    renumberPrevious();
+    addPrevious.focus();
+    check();
+  });
+  previous.push(entry);
+  previousList.append(item);
+  renumberPrevious();
+  return entry;
+}
+
+function clearContext() {
+  original.value = '';
+  for (const p of previous) p.item.remove();
+  previous.length = 0;
 }
 
 function setMessage(key: typeof messageKey) {
@@ -515,39 +673,54 @@ function setMessage(key: typeof messageKey) {
 function loadExample(name: string) {
   const make = EXAMPLES[name];
   if (!make) return;
-  input.value = make();
+  const ex = make();
+  input.value = ex.document;
+  // A return example brings its original so the full check runs; an invoice example clears the context.
+  clearContext();
+  original.value = ex.original ?? '';
+  for (const p of ex.previousReturns ?? []) addPreviousReturn(p);
   examples.value = name;
   check();
 }
 
-function loadFile(file: File) {
+function loadFile(file: File, into: HTMLTextAreaElement, show: HTMLParagraphElement) {
+  const fail = (key: 'tooLarge' | 'readError') => {
+    if (into === input) setMessage(key);
+    else show.textContent = t[key];
+  };
   if (file.size > MAX_BYTES) {
-    setMessage('tooLarge');
+    fail('tooLarge');
     return;
   }
   const reader = new FileReader();
   reader.onload = () => {
-    input.value = String(reader.result ?? '');
-    examples.value = '';
+    into.value = String(reader.result ?? '');
+    if (into === input) examples.value = '';
     check();
   };
-  reader.onerror = () => setMessage('readError');
+  reader.onerror = () => fail('readError');
   reader.readAsText(file);
 }
 
-input.addEventListener('input', () => {
-  clearTimeout(timer);
-  // Large documents take a moment to check; wait for a longer pause in typing.
-  timer = setTimeout(check, input.value.length > 500_000 ? 1000 : 250);
+input.addEventListener('input', () => scheduleCheck(input.value.length));
+original.addEventListener('input', () => scheduleCheck(original.value.length));
+originalFile.addEventListener('change', () => {
+  const file = originalFile.files?.[0];
+  if (file) loadFile(file, original, originalMessage);
+  originalFile.value = '';
+});
+addPrevious.addEventListener('click', () => {
+  addPreviousReturn().textarea.focus();
 });
 examples.addEventListener('change', () => loadExample(examples.value));
 fileInput.addEventListener('change', () => {
   const file = fileInput.files?.[0];
-  if (file) loadFile(file);
+  if (file) loadFile(file, input, message);
   fileInput.value = '';
 });
 $('clear').addEventListener('click', () => {
   input.value = '';
+  clearContext();
   examples.value = '';
   check();
   input.focus();
@@ -562,7 +735,7 @@ input.addEventListener('drop', (e) => {
   const file = e.dataTransfer?.files[0];
   if (!file) return;
   e.preventDefault();
-  loadFile(file);
+  loadFile(file, input, message);
 });
 // A file dropped next to the textarea would otherwise make the browser open it, losing the page.
 document.addEventListener('dragover', (e) => e.preventDefault());

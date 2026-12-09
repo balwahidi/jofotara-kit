@@ -155,3 +155,11 @@ export const TEMPLATES = {
 } satisfies Record<string, () => string>;
 
 export type TemplateName = keyof typeof TEMPLATES;
+
+/** The invoice each return sample was issued against, to check the pair with `validate(ret, { original })`. */
+export const TEMPLATE_ORIGINALS = {
+  'credit-note': () => sampleInvoice(SAMPLE_ORIGINAL),
+  'income-credit-note': () => sampleInvoice({ ...SAMPLE_ORIGINAL, track: 'income' }),
+  'receivable-credit-note': () => sampleInvoice({ ...SAMPLE_ORIGINAL, ...receivable }),
+  'income-receivable-credit-note': () => sampleInvoice({ ...SAMPLE_ORIGINAL, ...receivable, track: 'income' }),
+} satisfies Partial<Record<TemplateName, () => string>>;
