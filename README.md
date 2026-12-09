@@ -1,5 +1,8 @@
 # jofotara-kit
 
+[![npm version](https://img.shields.io/npm/v/jofotara-kit)](https://www.npmjs.com/package/jofotara-kit)
+[![npm downloads](https://img.shields.io/npm/dm/jofotara-kit)](https://www.npmjs.com/package/jofotara-kit)
+
 **[اقرأ الدليل بالعربية](README.ar.md)** · **[Check a document in your browser](https://balwahidi.github.io/jofotara-kit/?lang=en)**
 
 **The JoFotara sandbox that doesn't exist — plus a document builder, a safe submission client, a validator and an AI agent skill.**

@@ -2,6 +2,13 @@
 
 # jofotara-kit
 
+<div dir="ltr">
+
+[![npm version](https://img.shields.io/npm/v/jofotara-kit)](https://www.npmjs.com/package/jofotara-kit)
+[![npm downloads](https://img.shields.io/npm/dm/jofotara-kit)](https://www.npmjs.com/package/jofotara-kit)
+
+</div>
+
 **[English](README.md)** · **[افحص مستنداً في متصفحك](https://balwahidi.github.io/jofotara-kit/?lang=ar)**
 
 **بيئة التجربة التي لا يوفّرها نظام الفوترة الوطني — مع منشئ للفواتير، وعميل إرسال آمن، وأداة تحقق، ومهارة لوكلاء الذكاء الاصطناعي.**
