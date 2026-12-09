@@ -9,8 +9,11 @@ import { buildCreditNote, buildInvoice } from '../src/build.ts';
 import { validate } from '../src/validate.ts';
 
 const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
+// Plain output whatever the terminal: `node --test` sets FORCE_COLOR for its tests when run in a
+// colour terminal, and the CLI would pass it on to styleText.
+const { FORCE_COLOR: _, ...env } = { ...process.env, NO_COLOR: '1' };
 const run = (args: string[], input?: string) => {
-  const r = spawnSync(process.execPath, [cli, ...args], { input, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [cli, ...args], { input, encoding: 'utf8', env });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 };
 const dir = mkdtempSync(join(tmpdir(), 'jofotara-kit-'));
