@@ -95,6 +95,22 @@ describe('validate with a return context', () => {
     assert.deepEqual(sta(validate(returnOf(2, [{ ...WIDGET, discount: 0.6 }]), { original, previousReturns: [first] })), []);
   });
 
+  it('allows for amounts rounded to the fils on the original and on each return', () => {
+    // 3.4 m of cable at 0.101 with a discount of 0.104: the original rounds 0.3434 to 0.343, so 0.239 net.
+    const cable = sampleInvoice({ id: 'INV-C', uuid: ORIGINAL.uuid, issueDate: '2026-12-01', lines: [{ id: 1, name: 'Cable', qty: 3.4, price: 0.101, discount: 0.104, taxRate: 0 }] });
+    const ref = { id: 'INV-C', uuid: ORIGINAL.uuid, payable: validate(cable).invoice!.payable };
+    // Each return rounds its gross and its share of the discount to the fils, as computeLines does.
+    const part = (n: number, qty: number, discount: number) => sampleCreditNote(ref, { id: `R${n}`, uuid: `00000000-0000-4000-8000-00000000000${n}`, issueDate: '2026-12-02', lines: [{ id: 1, name: 'Cable', qty, price: 0.101, discount, taxRate: 0 }] });
+    const first = part(1, 0.4, 0.012); // 0.040 − 0.012 = 0.028
+    const second = part(2, 2.5, 0.076); // 0.253 − 0.076 = 0.177, against a share of 0.175735
+    assert.deepEqual(sta(validate(first, { original: cable })), []);
+    assert.deepEqual(sta(validate(second, { original: cable, previousReturns: [first] })), []);
+    assert.deepEqual(sta(validate(second, { original: cable })), []);
+    // Skipping the discount is still an over-refund (here also above the invoice total, JOF-STA-005).
+    assert.deepEqual(sta(validate(part(2, 2.5, 0), { original: cable, previousReturns: [first] })), ['JOF-STA-010', 'JOF-STA-005']);
+    assert.deepEqual(sta(validate(part(2, 2.5, 0.05), { original: cable, previousReturns: [first] })), ['JOF-STA-010']);
+  });
+
   it('holds a return to its own share while units of the line are left', () => {
     // 3 Pens at 10 with a line discount of 3: 9 each before tax. Zero-rated, so only the split is measured.
     const pens = sampleInvoice({ id: 'INV-P', uuid: ORIGINAL.uuid, issueDate: '2026-12-01', lines: [{ id: 1, name: 'Pen', qty: 3, price: 10, discount: 3, taxRate: 0 }] });

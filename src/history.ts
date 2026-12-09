@@ -57,15 +57,17 @@ export function checkHistory(
       const net = priorLines.reduce((t, l) => t + l.extension, 0) + line.extension;
       const share = (o.extension * returned) / o.quantity;
       const own = (o.extension * line.quantity) / o.quantity;
-      const over = (amount: number, cap: number, returns: number) => amount > cap + EPS * returns + 1e-6 * Math.abs(cap);
+      // Rounding to the fils: each return rounds its gross and its discount share (up to 1 fils), and
+      // the original line rounded its own amount (up to 1 fils for the line, so its share of that).
+      const over = (amount: number, cap: number, returns: number, qty: number) =>
+        amount > cap + EPS * (returns + qty / o.quantity) + 1e-6 * Math.abs(cap);
       const said = (qty: number, amount: number, cap: number) =>
         `Line ${line.id} ("${o.name}"): ${fmt(qty)} returned for ${fmt(amount)} before tax, but ${fmt(qty)} of the ${fmt(o.quantity)} sold came to ${fmt(cap)} on the original.`;
       // While units of the line are left, this return is held to its own share, so an earlier
       // return that refunded too little cannot make room for this one. The last return of a line
-      // may take the balance, so that all returns add up to the original. Each return rounds its
-      // amounts on its own: allow 1 fils per return.
-      if (returned < o.quantity - 1e-9 && over(line.extension, own, 1)) out.push(finding('JOF-STA-010', said(line.quantity, line.extension, own)));
-      else if (over(net, share, priorLines.length + 1)) out.push(finding('JOF-STA-010', said(returned, net, share)));
+      // may take the balance, so that all returns add up to the original.
+      if (returned < o.quantity - 1e-9 && over(line.extension, own, 1, line.quantity)) out.push(finding('JOF-STA-010', said(line.quantity, line.extension, own)));
+      else if (over(net, share, priorLines.length + 1, returned)) out.push(finding('JOF-STA-010', said(returned, net, share)));
     }
     if (before + line.quantity > o.quantity + 1e-9) {
       out.push(finding('JOF-STA-005', `Line ${line.id} ("${o.name}"): returning ${fmt(line.quantity)} after ${fmt(before)} already returned, but only ${fmt(o.quantity)} ${o.quantity === 1 ? 'was' : 'were'} sold.`));
