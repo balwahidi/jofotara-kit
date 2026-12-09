@@ -537,7 +537,9 @@ function copyBlock(): HTMLElement {
   button.addEventListener('click', async () => {
     if (!current) return;
     try {
-      await navigator.clipboard.writeText(plainReport('document', current));
+      const e = contextError;
+      const why = e && STRINGS.en.contextErrors[e.code](e.index === undefined ? 0 : e.index + 1);
+      await navigator.clipboard.writeText(plainReport('document', current, why));
       button.textContent = t.copied;
     } catch {
       button.textContent = t.copyFailed;

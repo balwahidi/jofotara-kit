@@ -95,6 +95,23 @@ describe('validate with a return context', () => {
     assert.deepEqual(sta(validate(returnOf(2, [{ ...WIDGET, discount: 0.6 }]), { original, previousReturns: [first] })), []);
   });
 
+  it('holds a return to its own share while units of the line are left', () => {
+    // 3 Pens at 10 with a line discount of 3: 9 each before tax. Zero-rated, so only the split is measured.
+    const pens = sampleInvoice({ id: 'INV-P', uuid: ORIGINAL.uuid, issueDate: '2026-12-01', lines: [{ id: 1, name: 'Pen', qty: 3, price: 10, discount: 3, taxRate: 0 }] });
+    const ref = { id: 'INV-P', uuid: ORIGINAL.uuid, payable: validate(pens).invoice!.payable };
+    const pen = (n: number, discount: number) => sampleCreditNote(ref, { id: `R${n}`, uuid: `00000000-0000-4000-8000-00000000000${n}`, issueDate: '2026-12-02', lines: [{ id: 1, name: 'Pen', qty: 1, price: 10, discount, taxRate: 0 }] });
+    const under = pen(1, 2); // refunds 8, less than its 9
+    assert.deepEqual(sta(validate(under, { original: pens })), []);
+    // 8 + 10 = 18 is within the 18 for two Pens, but this Pen alone came to 9 and one Pen is still left.
+    const r = validate(pen(2, 0), { original: pens, previousReturns: [under] });
+    assert.deepEqual(sta(r), ['JOF-STA-010']);
+    assert.match(r.findings[0]!.message, /1 returned for 10 before tax, but 1 of the 3 sold came to 9 on the original/);
+    // The last Pen may take the balance, so all three returns add up to the invoice: 8 + 9 + 10 = 27.
+    const fair = pen(2, 1);
+    assert.deepEqual(sta(validate(fair, { original: pens, previousReturns: [under] })), []);
+    assert.deepEqual(sta(validate(pen(3, 0), { original: pens, previousReturns: [under, fair] })), []);
+  });
+
   it('leaves a different unit price to JOF-STA-009 alone', () => {
     assert.deepEqual(sta(validate(returnOf(1, [{ ...BOOK, price: 4 }]), { original })), ['JOF-STA-009']);
   });
@@ -165,6 +182,11 @@ describe('validate with a return context', () => {
     throwsCode(() => validate(returnOf(2), { original, previousReturns: [original] }), 'previous-not-return', 0);
     const elsewhere = sampleCreditNote({ ...ORIGINAL, uuid: '11111111-2222-4333-8444-555555555555' }, { lines: [WIDGET] });
     throwsCode(() => validate(returnOf(2), { original, previousReturns: [elsewhere] }), 'previous-other-invoice', 0);
+    // A missing quantity would make the quantity rules pass silently, so the document is refused.
+    const noQuantity = (xml: string) => xml.replace(/<cbc:InvoicedQuantity[^>]*>[^<]*<\/cbc:InvoicedQuantity>/, '');
+    throwsCode(() => validate(returnOf(1), { original: noQuantity(original) }), 'original-unreadable');
+    throwsCode(() => validate(returnOf(2), { original, previousReturns: [noQuantity(returnOf(1))] }), 'previous-unreadable', 0);
+    assert.notEqual(noQuantity(original), original);
     throwsCode(() => validate(original, { original }), 'not-a-return');
     throwsCode(() => validate(original, { original: 'not xml at all' }), 'not-a-return');
   });

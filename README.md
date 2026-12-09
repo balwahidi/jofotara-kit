@@ -288,6 +288,8 @@ Templates:
 | `income-receivable-credit-note` | 381 / 021 | Partial return of a receivable income invoice |
 
 Mock extras: `GET /_kit/invoices` lists accepted documents, `DELETE /_kit/invoices` resets.
+These two routes take no credentials, so anyone who can reach the port can read or clear what
+the mock holds: keep it on `127.0.0.1` (as in the Docker examples) or on a network of your own.
 Mock responses add a `JOFOTARA_KIT` key with full findings and fixes; everything else mirrors
 the real response shape. The mock QR decodes to `JOFOTARA-KIT MOCK|NOT A TAX DOCUMENT|…`.
 

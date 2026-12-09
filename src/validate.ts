@@ -143,8 +143,15 @@ export function validate(input: string, context?: ReturnContext): Report {
 
 function summaryOf(input: string, unreadable: ReturnContextErrorCode, what: string, index?: number): InvoiceSummary {
   const r = validate(input);
-  if (r.invoice) return r.invoice;
-  const why = r.findings.find((f) => f.severity === 'error')?.message ?? 'no document ID, UUID or type code';
+  const s = r.invoice;
+  // The history rules compare totals, quantities and amounts; a missing one (NaN) would silently pass them.
+  const line = s?.lines.find((l) => ![l.quantity, l.price, l.extension].every(Number.isFinite));
+  if (s && Number.isFinite(s.payable) && !line) return s;
+  const why = !s
+    ? r.findings.find((f) => f.severity === 'error')?.message ?? 'no document ID, UUID or type code'
+    : line
+      ? `line ${line.id} has no readable quantity, price or amount`
+      : 'it has no readable payable amount';
   throw new ReturnContextError(unreadable, `${what} could not be read: ${why}`, index);
 }
 
