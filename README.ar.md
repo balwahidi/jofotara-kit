@@ -40,8 +40,8 @@
 |---|---|---|
 | **الفاحص** | يقرأ فاتورتك ويذكر كل قاعدة تخالفها، مع رقم الصفحة في دليل الدائرة وطريقة الإصلاح | `validate`، أو [صفحة الفحص في المتصفح](https://balwahidi.github.io/jofotara-kit/?lang=ar) |
 | **نسخة محلية من النظام** | نسخة من واجهة نظام الفوترة على جهازك. تتذكّر ما قبلته، فترفض التكرار وإرجاع كمية أكبر مما بيع كما ينبغي | `serve` |
-| **المنشئ** | يحوّل بيانات البيع إلى فاتورة أو إرجاع صحيح: ضريبة المبيعات، والخصومات، والبنود المعفاة والخاضعة لنسبة صفر، والإرجاع الجزئي الذي يطابق مجموعه الفاتورة تماماً | `build`، أو `buildInvoice()` في الشيفرة |
-| **الإرسال الآمن** | يرسل المستندات ويميّز بين المقبول والمرفوض و"غير المعروف"، فلا تتحول مهلة انتظار منتهية إلى سجل ضريبي مكرر | `send`، أو `createClient()` في الشيفرة |
+| **المنشئ** | يحوّل بيانات البيع إلى فاتورة أو إرجاع صحيح: ضريبة المبيعات، والخصومات، والبنود المعفاة والخاضعة لنسبة صفر، والإرجاع الجزئي الذي يطابق مجموعه الفاتورة تماماً | `build`، أو <code dir="ltr">buildInvoice()</code> في الشيفرة |
+| **الإرسال الآمن** | يرسل المستندات ويميّز بين المقبول والمرفوض و"غير المعروف"، فلا تتحول مهلة انتظار منتهية إلى سجل ضريبي مكرر | `send`، أو <code dir="ltr">createClient()</code> في الشيفرة |
 | **النماذج** | فواتير وإرجاعات جاهزة بالشكل الوارد في الدليل تماماً | `template` |
 | **أدوات وكلاء الذكاء الاصطناعي** | خادم MCP ومهارة تعلّمان Claude Code وCursor وDevin وغيرها كيف يعمل نظام الفوترة | `mcp`، والمهارة في [`skills/jofotara`](skills/jofotara) |
 
@@ -94,7 +94,7 @@ curl -s http://127.0.0.1:8080/core/invoices/ \
 
 ## فحص مستند
 
-يقرأ `validate` ملف XML، أو جسم الطلب بصيغة JSON (`{"invoice": "<base64>"}`)، أو base64 مباشرة:
+يقرأ `validate` ملف XML، أو جسم الطلب بصيغة JSON (<code dir="ltr">{&quot;invoice&quot;: &quot;&lt;base64&gt;&quot;}</code>)، أو base64 مباشرة:
 
 </div>
 
@@ -160,7 +160,7 @@ npx jofotara-kit serve --port 8080
 
 <div dir="rtl">
 
-يجيب خادم المحاكاة على `POST /core/invoices/` كما يجيب النظام الحقيقي: بالترويستين `Client-Id` و`Secret-Key`، وبجسم الطلب `{"invoice": base64}`، وبردود على شكل ردود نظام الفوترة (`EINV_STATUS` و`EINV_RESULTS` و`EINV_QR`). يطبّق كل الفحوص، ويتذكّر ما قبله، فيرفض أيضاً:
+يجيب خادم المحاكاة على <code dir="ltr">POST /core/invoices/</code> كما يجيب النظام الحقيقي: بالترويستين `Client-Id` و`Secret-Key`، وبجسم الطلب <code dir="ltr">{&quot;invoice&quot;: base64}</code>، وبردود على شكل ردود نظام الفوترة (`EINV_STATUS` و`EINV_RESULTS` و`EINV_QR`). يطبّق كل الفحوص، ويتذكّر ما قبله، فيرفض أيضاً:
 
 - المستند نفسه إذا أُرسل مرتين، أو مستنداً جديداً يكرر رقم فاتورة سابقة؛
 - الإرجاع على فاتورة لم يقبلها؛
@@ -168,14 +168,14 @@ npx jofotara-kit serve --port 8080
 
 تجربة جيدة: أرسل فاتورة، ثم إرجاعاً جزئياً، ثم إرجاعاً ثانياً، ثم إرجاعاً يتجاوز ما بيع. يجب أن يُرفض الأخير.
 
-رموز QR التي يصدرها خادم المحاكاة تبدأ عند فك ترميزها بـ `JOFOTARA-KIT MOCK|NOT A TAX DOCUMENT|…`، فلا يمكن الخلط بينها وبين الرموز الحقيقية.
+رموز QR التي يصدرها خادم المحاكاة تبدأ عند فك ترميزها بـ <code dir="ltr">JOFOTARA-KIT MOCK|NOT A TAX DOCUMENT|…</code>، فلا يمكن الخلط بينها وبين الرموز الحقيقية.
 
 <details>
 <summary>خيارات وإضافات</summary>
 
-- `--client-id ID --secret-key KEY`: لا يقبل إلا بيانات الاعتماد هذه. ويقبل أي بيانات افتراضياً.
-- `--reject-status 200`: يرسل الرفض مع HTTP 200، لتختبر أن نظامك لا يعدّ كل رد 200 نجاحاً.
-- `--host`: للاستماع على عنوان آخر. الافتراضي `127.0.0.1`.
+- <code dir="ltr">--client-id ID --secret-key KEY</code>: لا يقبل إلا بيانات الاعتماد هذه. ويقبل أي بيانات افتراضياً.
+- <code dir="ltr">--reject-status 200</code>: يرسل الرفض مع HTTP 200، لتختبر أن نظامك لا يعدّ كل رد 200 نجاحاً.
+- <code dir="ltr">--host</code>: للاستماع على عنوان آخر. الافتراضي `127.0.0.1`.
 - يضيف كل رد المفتاح `JOFOTARA_KIT`، وفيه كل الملاحظات وطريقة إصلاحها.
 - `GET /_kit/invoices` يعرض ما قبله الخادم، و`DELETE /_kit/invoices` يمسحه. لا يطلب هذان المساران بيانات اعتماد، فأبقِ الخادم على `127.0.0.1` أو على شبكة خاصة بك.
 
@@ -225,7 +225,7 @@ const ret = buildCreditNote({
 - **الإرجاع:** يُبنى من ملف XML الأصلي الذي احتفظت به. تُنسخ منه أرقام السطور والأسماء والأسعار والضريبة والمشتري ونوع الفاتورة، ويحصل إرجاع المبيعات على الحقول الإضافية التي يشترطها، وتُتابَع الكميات المُرجَعة عبر الإرجاعات. آخر إرجاع لكل سطر يأخذ ما تبقّى بالضبط، فيطابق مجموع الإرجاعات الفاتورة حتى آخر فلس.
 - **الأخطاء:** خطأ `BuildError` رمزه `code` هو القاعدة التي كانت ستُخالَف، مثل `JOF-STA-005` عند إرجاع كمية أكبر مما بيع.
 
-احتفظ برقم UUID لكل مستند ترسله: إعادة المحاولة بعد انتهاء المهلة يجب أن ترسل ملف XML نفسه. والدالة `readDocument(xml)` تقرأ أي مستند محفوظ وتعيد مبالغه.
+احتفظ برقم UUID لكل مستند ترسله: إعادة المحاولة بعد انتهاء المهلة يجب أن ترسل ملف XML نفسه. والدالة <code dir="ltr">readDocument(xml)</code> تقرأ أي مستند محفوظ وتعيد مبالغه.
 
 ضريبة المبيعات الخاصة (013 و023) مبنية وفق معادلات الدليل (الصفحات من 56 إلى 80)، لكنها لم تُجرَّب بعدُ على النظام الحقيقي، ويذكر المنشئ ذلك في `warnings`.
 
@@ -275,7 +275,7 @@ npx jofotara-kit validate RET-1002.xml --original INV-1001.xml --previous RET-10
 
 <div dir="rtl">
 
-كرّر `--previous` لكل إرجاع سابق. وللتجربة بالنماذج:
+كرّر <code dir="ltr">--previous</code> لكل إرجاع سابق. وللتجربة بالنماذج:
 
 </div>
 
@@ -329,7 +329,7 @@ const outcome = await jofotara.submit(invoice);
 | `unknown` غير معروفة | انتهاء المهلة، أو انقطاع الاتصال، أو رد غير مقروء، أو خطأ 5xx، أو نجاح دون رمز QR، أو رد متناقض | **لا ترسل مستنداً جديداً لعملية البيع هذه.** تحقّق من البوابة، وإن أعدت المحاولة فأرسل ملف XML نفسه (رقم UUID نفسه). |
 | `not-sent` لم تُرسل | فشل المستند في الفحص، أو تعذّر الوصول إلى الخادم أصلاً | لم يُسجَّل شيء. أصلح المستند وأرسله. |
 
-يفحص العميل كل مستند قبل إرساله (يمكن إيقاف ذلك بـ `validateBeforeSending: false`)، ولا يعيد المحاولة من تلقاء نفسه، ولا يضع المفتاح السري في أي نتيجة. وإن كانت لديك شيفرة HTTP خاصة بك، فالدالة `classifyResponse(status, body)` تطبّق القواعد نفسها على رد حصلت عليه.
+يفحص العميل كل مستند قبل إرساله (يمكن إيقاف ذلك بـ `validateBeforeSending: false`)، ولا يعيد المحاولة من تلقاء نفسه، ولا يضع المفتاح السري في أي نتيجة. وإن كانت لديك شيفرة HTTP خاصة بك، فالدالة <code dir="ltr">classifyResponse(status, body)</code> تطبّق القواعد نفسها على رد حصلت عليه.
 
 من سطر الأوامر، تُرسل المستندات بالترتيب ويتوقف الإرسال عند أول مستند لم يُقبل، فلا يُرسَل إرجاع بعد فشل فاتورته:
 
@@ -341,7 +341,7 @@ npx jofotara-kit send INV-1001.xml RET-1001.xml   # إلى خادم المحاك
 
 <div dir="rtl">
 
-الخيار `--production` يرسل إلى `https://backend.jofotara.gov.jo`، ويأخذ بيانات الاعتماد من متغيرات البيئة `JOFOTARA_CLIENT_ID` و`JOFOTARA_SECRET_KEY` فقط، لا من سطر الأوامر، حتى لا تُحفظ في سجل الطرفية. رموز الخروج: 0 مقبولة، و1 مرفوضة أو لم تُرسل، و3 غير معروفة.
+الخيار <code dir="ltr">--production</code> يرسل إلى `https://backend.jofotara.gov.jo`، ويأخذ بيانات الاعتماد من متغيرات البيئة `JOFOTARA_CLIENT_ID` و`JOFOTARA_SECRET_KEY` فقط، لا من سطر الأوامر، حتى لا تُحفظ في سجل الطرفية. رموز الخروج: 0 مقبولة، و1 مرفوضة أو لم تُرسل، و3 غير معروفة.
 
 ## التشغيل بدون Node.js عبر Docker
 
@@ -358,12 +358,12 @@ docker run --rm -i ghcr.io/balwahidi/jofotara-kit build < sale.json > invoice.xm
 
 <div dir="rtl">
 
-تعمل الصورة داخل المجلد `/work`، فاربط به المجلد الذي يحتوي ملفاتك. ويجب أن تبقى مسارات `original` و`previousReturns` في ملف الإرجاع داخله.
+تعمل الصورة داخل المجلد <code dir="ltr">/work</code>، فاربط به المجلد الذي يحتوي ملفاتك. ويجب أن تبقى مسارات `original` و`previousReturns` في ملف الإرجاع داخله.
 
 <details>
 <summary>ملاحظات لـ Windows والشبكة</summary>
 
-- لا يدعم PowerShell الرمز `<` ولا يوسّع `*.xml`، فاربط المجلد واذكر كل ملف باسمه:
+- لا يدعم PowerShell الرمز <code dir="ltr">&lt;</code> ولا يوسّع <code dir="ltr">*.xml</code>، فاربط المجلد واذكر كل ملف باسمه:
 
 <div dir="ltr">
 
@@ -373,10 +373,10 @@ docker run --rm -v "${PWD}:/work" ghcr.io/balwahidi/jofotara-kit validate invoic
 
 </div>
 
-- يحوّل Windows PowerShell 5.1 أي مخرجات تُكتب بـ `>` إلى ترميز UTF-16 فيفسد ملف XML. استخدم PowerShell 7.4 أو أحدث، أو اقرأ مخرجات `build` من شيفرتك مباشرة.
-- في Git Bash ضع `MSYS_NO_PATHCONV=1` قبل `docker` حتى لا يُغيَّر المسار `/work`.
-- داخل الحاوية يشير `127.0.0.1` إلى الحاوية نفسها. فلإرسال المستندات بـ `send` إلى خادم المحاكاة على جهازك أضف `--base-url http://host.docker.internal:8080`، وعلى Linux مرّر أيضاً `--add-host=host.docker.internal:host-gateway` إلى `docker run`.
-- مع `--production` مرّر بيانات الاعتماد بـ `-e JOFOTARA_CLIENT_ID -e JOFOTARA_SECRET_KEY`.
+- يحوّل Windows PowerShell 5.1 أي مخرجات تُكتب بـ <code dir="ltr">&gt;</code> إلى ترميز UTF-16 فيفسد ملف XML. استخدم PowerShell 7.4 أو أحدث، أو اقرأ مخرجات `build` من شيفرتك مباشرة.
+- في Git Bash ضع `MSYS_NO_PATHCONV=1` قبل `docker` حتى لا يُغيَّر المسار <code dir="ltr">/work</code>.
+- داخل الحاوية يشير `127.0.0.1` إلى الحاوية نفسها. فلإرسال المستندات بـ `send` إلى خادم المحاكاة على جهازك أضف <code dir="ltr">--base-url http://host.docker.internal:8080</code>، وعلى Linux مرّر أيضاً <code dir="ltr">--add-host=host.docker.internal:host-gateway</code> إلى `docker run`.
+- مع <code dir="ltr">--production</code> مرّر بيانات الاعتماد بـ <code dir="ltr">-e JOFOTARA_CLIENT_ID -e JOFOTARA_SECRET_KEY</code>.
 
 </details>
 
@@ -410,7 +410,7 @@ npx skills add balwahidi/jofotara-kit
 
 <div dir="rtl">
 
-أو انسخ المجلد [`skills/jofotara`](skills/jofotara) إلى مجلد المهارات لدى وكيلك (`.claude/skills/` أو `.devin/skills/` أو `.cursor/skills/` وغيرها).
+أو انسخ المجلد [`skills/jofotara`](skills/jofotara) إلى مجلد المهارات لدى وكيلك (<code dir="ltr">.claude/skills/</code> أو <code dir="ltr">.devin/skills/</code> أو <code dir="ltr">.cursor/skills/</code> وغيرها).
 
 ## قواعد لا تتهاون فيها
 
@@ -426,12 +426,12 @@ npx skills add balwahidi/jofotara-kit
 
 | الأمر | ماذا يفعل |
 |---|---|
-| `validate [files...] [--json] [--original FILE [--previous FILE]...]` | يفحص XML أو جسم الطلب أو base64، ويقرأ من المدخل القياسي إن لم تُذكر ملفات. ومع `--original` يطابق الإرجاع أيضاً مع فاتورته الأصلية والإرجاعات السابقة. رمز الخروج 1 عند وجود أخطاء، و2 إن تعذّرت المطابقة. |
-| `serve [--port] [--host] [--client-id] [--secret-key] [--reject-status]` | يشغّل خادم المحاكاة المحلي. |
-| `build [input.json] [--body \| --json]` | ينشئ فاتورة أو إرجاعاً من JSON، ويقرأ من المدخل القياسي إن لم يُذكر ملف. رمز الخروج 1 إن خالفت المدخلات قاعدة. |
-| `send <files...> [--production \| --base-url URL] [--json] [--timeout MS] [--no-validate]` | يرسل المستندات بالترتيب ويصنّف كل رد. يرسل إلى خادم المحاكاة ما لم تحدد غير ذلك. |
-| `template <name> [--body] [--original]` | يطبع نموذجاً أو جسم طلبه. ومع نموذج إرجاع، يطبع `--original` الفاتورة التي صدر عنها. |
-| `rules [--json]` | يعرض كل القواعد. |
+| <code dir="ltr">validate [files...] [--json] [--original FILE [--previous FILE]...]</code> | يفحص XML أو جسم الطلب أو base64، ويقرأ من المدخل القياسي إن لم تُذكر ملفات. ومع <code dir="ltr">--original</code> يطابق الإرجاع أيضاً مع فاتورته الأصلية والإرجاعات السابقة. رمز الخروج 1 عند وجود أخطاء، و2 إن تعذّرت المطابقة. |
+| <code dir="ltr">serve [--port] [--host] [--client-id] [--secret-key] [--reject-status]</code> | يشغّل خادم المحاكاة المحلي. |
+| <code dir="ltr">build [input.json] [--body &#124; --json]</code> | ينشئ فاتورة أو إرجاعاً من JSON، ويقرأ من المدخل القياسي إن لم يُذكر ملف. رمز الخروج 1 إن خالفت المدخلات قاعدة. |
+| <code dir="ltr">send &lt;files...&gt; [--production &#124; --base-url URL] [--json] [--timeout MS] [--no-validate]</code> | يرسل المستندات بالترتيب ويصنّف كل رد. يرسل إلى خادم المحاكاة ما لم تحدد غير ذلك. |
+| <code dir="ltr">template &lt;name&gt; [--body] [--original]</code> | يطبع نموذجاً أو جسم طلبه. ومع نموذج إرجاع، يطبع <code dir="ltr">--original</code> الفاتورة التي صدر عنها. |
+| <code dir="ltr">rules [--json]</code> | يعرض كل القواعد. |
 | `mcp` | يشغّل خادم MCP (عبر stdio). |
 
 ### النماذج
