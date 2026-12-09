@@ -62,6 +62,9 @@
     "zod": "4.6.5"
   },
   "devDependencies": {
+    "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource-variable/markazi-text": "5.3.1",
+    "@fontsource-variable/noto-kufi-arabic": "5.3.1",
     "@types/node": "24.13.5",
     "esbuild": "0.28.2",
     "typescript": "6.0.3"

@@ -3,9 +3,11 @@
 ## 0.4.0
 
 - **Playground:** [balwahidi.github.io/jofotara-kit](https://balwahidi.github.io/jofotara-kit/)
-  checks a document in the browser with the same validator, in Arabic or English. Nothing you
-  paste is uploaded or saved: the page makes no requests, and its content security policy blocks
-  connections.
+  checks a document in the browser with the same validator, in Arabic (the default) or English.
+  Findings are grouped by section of the rules, each with the manual page it comes from, and a
+  sample document with mistakes shows what a failing check looks like. Nothing you paste is
+  uploaded or saved: the page makes no requests, and its content security policy blocks
+  connections. Fonts are bundled with the page (SIL Open Font License).
 - **Docker image:** `ghcr.io/balwahidi/jofotara-kit` runs the CLI without Node.js, for PHP, .NET,
   Python or Java projects. With no arguments it starts the mock on port 8080. Images are built
   for amd64 and arm64.

@@ -1,6 +1,6 @@
 # jofotara-kit
 
-**[اقرأ الدليل بالعربية](README.ar.md)** · **[Check a document in your browser](https://balwahidi.github.io/jofotara-kit/)**
+**[اقرأ الدليل بالعربية](README.ar.md)** · **[Check a document in your browser](https://balwahidi.github.io/jofotara-kit/?lang=en)**
 
 **The JoFotara sandbox that doesn't exist — plus a document builder, a safe submission client, a validator and an AI agent skill.**
 
@@ -53,7 +53,7 @@ npm install jofotara-kit
 ```
 
 To check one document by hand, paste it into the
-[playground](https://balwahidi.github.io/jofotara-kit/). It runs the same validator in your
+[playground](https://balwahidi.github.io/jofotara-kit/?lang=en). It runs the same validator in your
 browser, in Arabic or English, and nothing you paste leaves the page.
 
 ### Without Node.js

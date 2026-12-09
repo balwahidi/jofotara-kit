@@ -10,12 +10,23 @@ const out = join(root, 'site-dist');
 const serve = process.argv.includes('--serve');
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
+/** Self-hosted fonts (SIL OFL 1.1): [served name, package, file in the package's files/]. */
+const fonts = [
+  ['archivo.woff2', '@fontsource-variable/archivo', 'archivo-latin-wdth-normal.woff2'],
+  ['noto-kufi-arabic.woff2', '@fontsource-variable/noto-kufi-arabic', 'noto-kufi-arabic-arabic-wght-normal.woff2'],
+  ['markazi-text-latin.woff2', '@fontsource-variable/markazi-text', 'markazi-text-latin-wght-normal.woff2'],
+  ['markazi-text-arabic.woff2', '@fontsource-variable/markazi-text', 'markazi-text-arabic-wght-normal.woff2'],
+];
+
 function copyStatic() {
-  mkdirSync(out, { recursive: true });
+  mkdirSync(join(out, 'fonts'), { recursive: true });
   for (const f of ['index.html', 'style.css']) copyFileSync(join(site, f), join(out, f));
+  for (const [name, pkg, file] of fonts) copyFileSync(join(root, 'node_modules', pkg, 'files', file), join(out, 'fonts', name));
+  const fontLicenses = [...new Set(fonts.map(([, pkg]) => pkg))].map((pkg) => [`${pkg} (font)`, join(root, 'node_modules', pkg, 'LICENSE')]);
   const licenses = [
     ['jofotara-kit', join(root, 'LICENSE')],
     ['@xmldom/xmldom (bundled)', join(root, 'node_modules/@xmldom/xmldom/LICENSE')],
+    ...fontLicenses,
   ].map(([name, file]) => `${name}\n${'='.repeat(name.length)}\n\n${readFileSync(file, 'utf8').trim()}\n`);
   writeFileSync(join(out, 'licenses.txt'), licenses.join('\n\n'));
 }
