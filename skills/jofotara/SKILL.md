@@ -26,10 +26,17 @@ npx jofotara-kit template income-credit-note   # 381/011 partial income return
 npx jofotara-kit template receivable-invoice   # 388/022 (receivable-credit-note: 381/022)
 npx jofotara-kit template income-receivable-invoice   # 388/021 (income-receivable-credit-note: 381/021)
 npx jofotara-kit validate out/*.xml            # lint XML (also accepts {"invoice": base64} bodies)
+npx jofotara-kit validate RET-2.xml --original INV-1.xml --previous RET-1.xml   # return vs its invoice + earlier returns (JOF-STA)
 npx jofotara-kit rules                         # every rule with its manual page
 npx jofotara-kit serve --port 8080             # local mock of POST /core/invoices/
 npx jofotara-kit send INV-1.xml RET-1.xml      # send in order to the mock; classify each answer
 ```
+
+No Node.js in the project? The CLI runs from Docker: `docker run --rm -i ghcr.io/balwahidi/jofotara-kit validate < invoice.xml`,
+and `docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/balwahidi/jofotara-kit` starts the mock. Files are read from `/work`
+(`-v "$PWD:/work"`). In a container `send` must reach the mock with `--base-url http://host.docker.internal:8080`.
+To show a person why a document fails, point them to the playground at https://balwahidi.github.io/jofotara-kit/
+(runs in their browser, uploads nothing).
 
 If the `jofotara` MCP server is connected, prefer its tools (`build_invoice`, `build_credit_note`,
 `validate_invoice`, `get_template`, `list_rules`, `explain_rule`) — same engine.
@@ -40,7 +47,9 @@ Workflow:
    from `jofotara-kit`; in any other stack write the sale as JSON and run `jofotara-kit build`. Both
    handle tax-inclusive prices, discount spreading, S/Z/O, buyer rules and partial returns, and throw
    a `BuildError` whose `code` is the rule the input would break. Returns take the stored original XML
-   plus earlier returns. Special sales (013/023) are built from the manual but not verified live.
+   plus earlier returns; validate a return with `--original` / `--previous` (MCP: `original`,
+   `previous_returns`) so over-returns and mismatched lines fail before sending. Special sales
+   (013/023) are built from the manual but not verified live.
 2. If the user's code must render XML itself, generate the matching template and treat its
    structure as the contract; only values change. Map their data model with [reference.md](reference.md).
 3. **Validate every XML your code produces** (`jofotara-kit validate`) and add it to tests/CI. Fix every error.
@@ -109,5 +118,7 @@ models the manual; it is not the government system. Say so to the user.
 - Returning a receivable (022) invoice as 012 → `JOF-STA-007`.
 - Renumbering return lines 1..n instead of the original line numbers → `JOF-STA-009`.
 - Returning more than was sold across several returns → `JOF-STA-005`.
+- Returning units at full price when the original line had a discount → `JOF-STA-010`. A returned
+  unit carries its share of the line discount: discount × returned quantity ÷ quantity sold.
 
 Field map, formulas and special-sales details: [reference.md](reference.md).

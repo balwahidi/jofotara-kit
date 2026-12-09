@@ -9,10 +9,10 @@ import type { SubmitOutcome } from './client.ts';
 import { serveMcpStdio } from './mcp.ts';
 import { createMockServer } from './mock.ts';
 import { RULES } from './rules.ts';
-import { TEMPLATES, toRequestBody } from './templates.ts';
+import { TEMPLATES, TEMPLATE_ORIGINALS, toRequestBody } from './templates.ts';
 import type { TemplateName } from './templates.ts';
-import { validate } from './validate.ts';
-import type { Report } from './validate.ts';
+import { ReturnContextError, validate } from './validate.ts';
+import type { Report, ReturnContext } from './validate.ts';
 
 const HELP = `jofotara-kit — local tooling for JoFotara (Jordan ISTD e-invoicing) integrations
 
@@ -27,10 +27,15 @@ Usage:
                                                --production is given. Credentials come only from the JOFOTARA_CLIENT_ID and
                                                JOFOTARA_SECRET_KEY environment variables. Stops at the first document that
                                                is not accepted.
-  jofotara-kit validate [files...] [--json]    Validate XML, a {"invoice": base64} body, or base64 (stdin if no files)
+  jofotara-kit validate [files...] [--json] [--original FILE [--previous FILE]...]
+                                               Validate XML, a {"invoice": base64} body, or base64 (stdin if no files).
+                                               With --original, a return is also checked against its original invoice and
+                                               the earlier returns given with --previous (JOF-STA rules).
   jofotara-kit serve [--port 8080] [--host 127.0.0.1] [--client-id ID] [--secret-key KEY] [--reject-status 400]
                                                Run a local mock of POST /core/invoices/
-  jofotara-kit template <name> [--body]        Print a sample in the manual's shape (or its JSON request body)
+  jofotara-kit template <name> [--body] [--original]
+                                               Print a sample in the manual's shape (or its JSON request body). With
+                                               --original, print the invoice a return sample was issued against.
                                                ${Object.keys(TEMPLATES).join(', ')}
   jofotara-kit rules [--json]                  List every rule with severity and source (manual page)
   jofotara-kit mcp                             MCP server over stdio (build_invoice, build_credit_note, validate_invoice,
@@ -51,6 +56,11 @@ function printReport(name: string, r: Report) {
     console.log(`  ${sev} ${color('bold', f.rule)} ${f.message} ${color('dim', `[${f.source ? `manual ${f.source}` : f.confidence}]`)}`);
     if (f.path) console.log(color('dim', `          at ${f.path}`));
     console.log(color('dim', `          fix: ${f.fix}`));
+  }
+  if (r.checkedAgainst) {
+    const n = r.checkedAgainst.previousReturns;
+    const earlier = n === 0 ? '' : ` and ${n} earlier return${n === 1 ? '' : 's'}`;
+    console.log(color('dim', `  checked against original ${r.checkedAgainst.original.id}${earlier}`));
   }
 }
 
@@ -104,17 +114,47 @@ async function main(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
   switch (cmd) {
     case 'validate': {
-      const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { json: { type: 'boolean' } } });
+      const { values, positionals } = parseArgs({
+        args: rest,
+        allowPositionals: true,
+        options: { json: { type: 'boolean' }, original: { type: 'string' }, previous: { type: 'string', multiple: true } },
+      });
       if (!positionals.length && process.stdin.isTTY) {
         console.error('validate: pass one or more files, or pipe input on stdin.');
         return 2;
       }
+      const previousFiles = values.previous ?? [];
+      if (previousFiles.length && values.original === undefined) {
+        console.error('validate: --previous needs --original (the invoice those returns were issued against).');
+        return 2;
+      }
+      const context: ReturnContext | undefined = values.original === undefined
+        ? undefined
+        : { original: readFileSync(values.original, 'utf8'), previousReturns: previousFiles.map((f) => readFileSync(f, 'utf8')) };
       const inputs = positionals.length
         ? positionals.map((file) => ({ file, content: readFileSync(file, 'utf8') }))
         : [{ file: '<stdin>', content: await readStdin() }];
-      const results = inputs.map(({ file, content }) => ({ file, ...validate(content) }));
+      const results = [];
+      let unusable = false;
+      for (const { file, content } of inputs) {
+        try {
+          results.push({ file, ...validate(content, context) });
+        } catch (e) {
+          if (!(e instanceof ReturnContextError)) throw e;
+          // A file that is not a return is skipped; the other files are still checked and reported.
+          if (e.code === 'not-a-return') {
+            console.error(`validate: ${file}: ${e.message}`);
+            unusable = true;
+            continue;
+          }
+          const at = e.code.startsWith('previous-') && e.index !== undefined ? previousFiles[e.index] : values.original;
+          console.error(`validate: ${at}: ${e.message}`);
+          return 2;
+        }
+      }
       if (values.json) console.log(JSON.stringify(results, null, 2));
       else results.forEach((r) => printReport(r.file, r));
+      if (unusable) return 2;
       return results.every((r) => r.ok) ? 0 : 1;
     }
     case 'build': {
@@ -226,13 +266,17 @@ async function main(argv: string[]): Promise<number> {
       return new Promise(() => {});
     }
     case 'template': {
-      const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { body: { type: 'boolean' } } });
+      const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { body: { type: 'boolean' }, original: { type: 'boolean' } } });
       const name = positionals[0] ?? '';
       if (!Object.hasOwn(TEMPLATES, name)) {
         console.error(`template: expected one of ${Object.keys(TEMPLATES).join(', ')}.`);
         return 2;
       }
-      const xml = TEMPLATES[name as TemplateName]();
+      if (values.original && !Object.hasOwn(TEMPLATE_ORIGINALS, name)) {
+        console.error(`template: --original is only for return templates (${Object.keys(TEMPLATE_ORIGINALS).join(', ')}).`);
+        return 2;
+      }
+      const xml = values.original ? TEMPLATE_ORIGINALS[name as keyof typeof TEMPLATE_ORIGINALS]() : TEMPLATES[name as TemplateName]();
       console.log(values.body ? toRequestBody(xml) : xml);
       return 0;
     }

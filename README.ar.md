@@ -2,7 +2,14 @@
 
 # jofotara-kit
 
-**[English](README.md)**
+<div dir="ltr">
+
+[![npm version](https://img.shields.io/npm/v/jofotara-kit)](https://www.npmjs.com/package/jofotara-kit)
+[![npm downloads](https://img.shields.io/npm/dm/jofotara-kit)](https://www.npmjs.com/package/jofotara-kit)
+
+</div>
+
+**[English](README.md)** · **[افحص مستنداً في متصفحك](https://balwahidi.github.io/jofotara-kit/?lang=ar)**
 
 **بيئة التجربة التي لا يوفّرها نظام الفوترة الوطني — مع منشئ للفواتير، وعميل إرسال آمن، وأداة تحقق، ومهارة لوكلاء الذكاء الاصطناعي.**
 
@@ -27,6 +34,39 @@ npm install jofotara-kit
 ```
 
 <div dir="rtl">
+
+لفحص مستند واحد يدوياً، الصقه في [صفحة الفحص](https://balwahidi.github.io/jofotara-kit/?lang=ar). تعمل بأداة التحقق نفسها داخل متصفحك، بالعربية أو الإنجليزية، ولا يخرج شيء مما تلصقه من الصفحة.
+
+### بدون Node.js
+
+أداة سطر الأوامر متاحة أيضاً عبر Docker، للمشاريع المكتوبة بـ PHP أو .NET أو Python أو Java:
+
+</div>
+
+```bash
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/balwahidi/jofotara-kit        # خادم المحاكاة على http://127.0.0.1:8080
+docker run --rm -i ghcr.io/balwahidi/jofotara-kit validate < invoice.xml
+docker run --rm -v "$PWD:/work" ghcr.io/balwahidi/jofotara-kit validate out/*.xml
+docker run --rm -i ghcr.io/balwahidi/jofotara-kit build < sale.json > invoice.xml
+```
+
+<div dir="rtl">
+
+تقرأ الصورة الملفات من المجلد `/work`، فاربط به المجلد الذي يحتوي ملفاتك، ويجب أن تبقى مسارات `original` و`previousReturns` في ملف الإرجاع داخله. في Git Bash ضع `MSYS_NO_PATHCONV=1` قبل `docker` حتى لا يُغيَّر المسار `/work`.
+
+لا يدعم PowerShell الرمز `<` ولا يوسّع `*.xml`، فاربط المجلد واذكر كل ملف باسمه:
+
+</div>
+
+```powershell
+docker run --rm -v "${PWD}:/work" ghcr.io/balwahidi/jofotara-kit validate invoice.xml
+```
+
+<div dir="rtl">
+
+يحوّل Windows PowerShell 5.1 أي مخرجات تُكتب بـ `>` إلى ترميز UTF-16 فيفسد ملف XML؛ استخدم PowerShell 7.4 أو أحدث، أو اقرأ مخرجات `build` من شيفرتك مباشرة.
+
+داخل الحاوية يشير `127.0.0.1` إلى الحاوية نفسها، فلإرسال الفواتير بـ `send` إلى خادم المحاكاة على جهازك أضف `--base-url http://host.docker.internal:8080` (وعلى Linux مرّر أيضاً `--add-host=host.docker.internal:host-gateway` إلى `docker run`). ومع `--production` مرّر بيانات الاعتماد بـ `-e JOFOTARA_CLIENT_ID -e JOFOTARA_SECRET_KEY`.
 
 ## البدء السريع
 
@@ -104,6 +144,30 @@ const ret = buildCreditNote({
 احتفظ برقم UUID لكل فاتورة ترسلها. إن أردت إعادة المحاولة بعد انتهاء مهلة الانتظار فأرسل ملف XML نفسه. الدالة `readDocument(xml)` تقرأ أي فاتورة محفوظة وتعيد مبالغها.
 
 **ضريبة المبيعات الخاصة (013/023)** مبنية وفق معادلات الدليل (الصفحات 56–80)، لكنها لم تُجرَّب بعدُ على النظام الحقيقي، ويذكر المنشئ ذلك في `warnings`.
+
+### التحقق من الإرجاع مقابل الفاتورة الأصلية
+
+يفحص `validate` وحده فاتورة الإرجاع (381) كمستند مستقل، فلا يعرف إن كانت تطابق الفاتورة التي تشير إليها، ولا إن كانت إرجاعات سابقة قد استنفدت كمية سطر ما. أعطه الفاتورة الأصلية والإرجاعات المقبولة عليها سابقاً، فيطبّق أيضاً قواعد السجل التي يطبّقها خادم المحاكاة: JOF-STA-001 و002 و003 و004 و005 و007 و008 و009 و010 (تكرار المستند أو رقمه، والإشارة إلى الأصل، ونوع الفاتورة، والسطور، والتاريخ، وإرجاع كمية أكبر مما بيع، وردّ مبلغ عن الوحدات المُرجَعة يتجاوز حصتها بعد خصم السطر الأصلي).
+
+</div>
+
+```bash
+npx jofotara-kit validate RET-1002.xml --original INV-1001.xml --previous RET-1001.xml
+
+# للتجربة بالنماذج:
+npx jofotara-kit template credit-note > r.xml
+npx jofotara-kit template credit-note --original > inv.xml
+npx jofotara-kit validate r.xml --original inv.xml
+```
+
+```ts
+const report = validate(returnXml, { original: invoiceXml, previousReturns: [earlierReturnXml] });
+report.checkedAgainst;   // { original: { id, uuid }, previousReturns: 1 }
+```
+
+<div dir="rtl">
+
+يمكن تكرار `--previous`، ولا يُقبل دون `--original`. كل مستند قد يكون XML أو جسم الطلب أو base64. إن تعذّر استخدام هذه المستندات (كأن يكون المستند فاتورة لا إرجاعاً، أو تتعذّر قراءة أحد الملفات، أو يكون الأصل إرجاعاً، أو يعود إرجاع سابق إلى فاتورة أخرى) يرمي `validate` خطأ `ReturnContextError` له رمز `code`، ويخرج سطر الأوامر بالرمز 2 مع اسم الملف. أما `validate(input)` دون هذه المستندات فيعمل كما كان. وفي خادم MCP تقبل الأداة `validate_invoice` الحقلين `original` و`previous_returns`، وتقبل `get_template` الخيار `original: true`.
 
 ## الاستخدام من أي لغة برمجة
 

@@ -1,6 +1,9 @@
 # jofotara-kit
 
-**[اقرأ الدليل بالعربية](README.ar.md)**
+[![npm version](https://img.shields.io/npm/v/jofotara-kit)](https://www.npmjs.com/package/jofotara-kit)
+[![npm downloads](https://img.shields.io/npm/dm/jofotara-kit)](https://www.npmjs.com/package/jofotara-kit)
+
+**[اقرأ الدليل بالعربية](README.ar.md)** · **[Check a document in your browser](https://balwahidi.github.io/jofotara-kit/?lang=en)**
 
 **The JoFotara sandbox that doesn't exist — plus a document builder, a safe submission client, a validator and an AI agent skill.**
 
@@ -51,6 +54,39 @@ To use it from your code, tests or CI, install it (Node.js 22.18 or later):
 ```bash
 npm install jofotara-kit
 ```
+
+To check one document by hand, paste it into the
+[playground](https://balwahidi.github.io/jofotara-kit/?lang=en). It runs the same validator in your
+browser, in Arabic or English, and nothing you paste leaves the page.
+
+### Without Node.js
+
+The CLI also runs from a Docker image, for PHP, .NET, Python or Java projects that don't use Node:
+
+```bash
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/balwahidi/jofotara-kit        # the mock on http://127.0.0.1:8080
+docker run --rm -i ghcr.io/balwahidi/jofotara-kit validate < invoice.xml
+docker run --rm -v "$PWD:/work" ghcr.io/balwahidi/jofotara-kit validate out/*.xml
+docker run --rm -i ghcr.io/balwahidi/jofotara-kit build < sale.json > invoice.xml
+```
+
+The image reads files from `/work`, so mount the folder that holds them. A return's `original`
+and `previousReturns` paths must stay inside it. In Git Bash, put `MSYS_NO_PATHCONV=1` before
+`docker` so the `/work` path is not rewritten.
+
+PowerShell has no `<` and does not expand `*.xml`, so mount the folder and name each file:
+
+```powershell
+docker run --rm -v "${PWD}:/work" ghcr.io/balwahidi/jofotara-kit validate invoice.xml
+```
+
+Windows PowerShell 5.1 re-encodes anything written with `>` as UTF-16, which breaks the XML. Use
+PowerShell 7.4 or later, or read the output of `build` from your own code.
+
+Inside a container, `127.0.0.1` is the container itself. To `send` to the mock running on your
+machine, add `--base-url http://host.docker.internal:8080` (on Linux, also pass
+`--add-host=host.docker.internal:host-gateway` to `docker run`). With `--production`, pass the
+credentials through with `-e JOFOTARA_CLIENT_ID -e JOFOTARA_SECRET_KEY`.
 
 ## Build documents
 
@@ -168,6 +204,41 @@ npx jofotara-kit send INV-1001.xml RET-1001.xml           # goes to the mock by 
 the `JOFOTARA_CLIENT_ID` and `JOFOTARA_SECRET_KEY` environment variables. Exit status: 0 accepted,
 1 rejected or not sent, 3 unknown.
 
+## Check a return against its original
+
+On its own, `validate` checks a return (381) as a document. It cannot tell whether the return
+matches the invoice it refers to, or whether earlier returns already used up a line. Give it the
+original invoice and the returns already accepted against it, and it also runs the history rules
+the mock applies: JOF-STA-001, 002, 003, 004, 005, 007, 008, 009 and 010 (duplicate document or
+number, reference to the original, type name, lines, date, quantities returned beyond what was
+sold, and returned units refunded above their share of the original line discount).
+
+```bash
+npx jofotara-kit validate RET-1002.xml --original INV-1001.xml --previous RET-1001.xml
+```
+
+`--previous` may be repeated and needs `--original`. To try it with the samples:
+
+```bash
+npx jofotara-kit template credit-note > r.xml
+npx jofotara-kit template credit-note --original > inv.xml
+npx jofotara-kit validate r.xml --original inv.xml
+```
+
+```ts
+import { ReturnContextError, validate } from 'jofotara-kit';
+
+const report = validate(returnXml, { original: invoiceXml, previousReturns: [earlierReturnXml] });
+report.checkedAgainst;   // { original: { id, uuid }, previousReturns: 1 }
+```
+
+Each string may be XML, a request body, or base64. If the context cannot be used (for example the
+document is an invoice, a file cannot be read, the original is a return, or an earlier return
+belongs to another invoice),
+`validate` throws a `ReturnContextError` with a `code`, and the CLI exits 2 naming the file.
+`validate(input)` without a context behaves as before. In MCP, `validate_invoice` takes `original`
+and `previous_returns`, and `get_template` takes `original: true`.
+
 ## MCP server
 
 Give any MCP client (Claude Code, Cursor, Devin, Windsurf, …) direct access to the validator:
@@ -197,9 +268,9 @@ Or copy [`skills/jofotara`](skills/jofotara) into your agent's skills folder
 |---|---|
 | `build [input.json] [--body \| --json]` | Build an invoice or return from JSON (see [Build documents](#build-documents)). Reads stdin if no file. Exit 1 on build errors. |
 | `send <files...> [--production \| --base-url URL] [--json] [--timeout MS] [--no-validate]` | Send documents in order and classify each answer (see [Send documents](#send-documents)). Mock by default; credentials from the environment. |
-| `validate [files...] [--json]` | Validate XML, a `{"invoice": base64}` request body, or bare base64. Reads stdin if no files. Exit 1 on errors. |
+| `validate [files...] [--json] [--original FILE [--previous FILE]...]` | Validate XML, a `{"invoice": base64}` request body, or bare base64. Reads stdin if no files. With `--original`, also check a return against its original and earlier returns (see [Check a return against its original](#check-a-return-against-its-original)). Exit 1 on errors, 2 if the document is not a return or the original or earlier returns cannot be used. |
 | `serve [--port] [--host] [--client-id] [--secret-key] [--reject-status]` | Run the mock. With `--client-id/--secret-key` only those credentials pass. `--reject-status 200` tests "HTTP 200 but rejected" handling. |
-| `template <name> [--body]` | Print a sample XML, or its JSON request body. Names below. |
+| `template <name> [--body] [--original]` | Print a sample XML, or its JSON request body. Names below. For a return sample, `--original` prints the invoice it was issued against. |
 | `rules [--json]` | List every rule. |
 | `mcp` | MCP server over stdio. |
 
@@ -217,6 +288,8 @@ Templates:
 | `income-receivable-credit-note` | 381 / 021 | Partial return of a receivable income invoice |
 
 Mock extras: `GET /_kit/invoices` lists accepted documents, `DELETE /_kit/invoices` resets.
+These two routes take no credentials, so anyone who can reach the port can read or clear what
+the mock holds: keep it on `127.0.0.1` (as in the Docker examples) or on a network of your own.
 Mock responses add a `JOFOTARA_KIT` key with full findings and fixes; everything else mirrors
 the real response shape. The mock QR decodes to `JOFOTARA-KIT MOCK|NOT A TAX DOCUMENT|…`.
 
@@ -225,6 +298,8 @@ the real response shape. The mock QR decodes to `JOFOTARA-KIT MOCK|NOT A TAX DOC
 ```bash
 # have your test suite write the XML your integration generates to out/, then:
 npx jofotara-kit validate out/*.xml
+# or, without Node:
+docker run --rm -v "$PWD:/work" ghcr.io/balwahidi/jofotara-kit validate out/*.xml
 ```
 
 Or as a library:

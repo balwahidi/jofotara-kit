@@ -4,9 +4,9 @@ import { z } from 'zod';
 import { BuildError, buildCreditNote, buildInvoice } from './build.ts';
 import { RULE_MAP, RULES } from './rules.ts';
 import type { RuleId } from './rules.ts';
-import { TEMPLATES, toRequestBody } from './templates.ts';
+import { TEMPLATES, TEMPLATE_ORIGINALS, toRequestBody } from './templates.ts';
 import type { TemplateName } from './templates.ts';
-import { validate } from './validate.ts';
+import { ReturnContextError, validate } from './validate.ts';
 
 const text = (value: unknown) => ({
   content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
@@ -72,9 +72,27 @@ export function createMcpServer(version: string): McpServer {
     description:
       'Validate a JoFotara (Jordan ISTD e-invoicing) document before sending it. Accepts raw UBL 2.1 XML, the ' +
       '{"invoice": "<base64>"} request body, or bare base64. Returns ok/errors/warnings and every finding with rule id, ' +
-      'path, source (ISTD manual page) and the exact fix. Run it on every XML you generate.',
-    inputSchema: { input: z.string().describe('XML, JSON request body, or base64') },
-  }, async ({ input }) => text(validate(input)));
+      'path, source (ISTD manual page) and the exact fix. Run it on every XML you generate. For a return (381), pass ' +
+      'the original invoice and the returns already accepted against it to also check the JOF-STA rules (matching ' +
+      'reference, type name, lines, dates, quantities not returned beyond what was sold, and no line refunded above ' +
+      'its share of the original line after its discount).',
+    inputSchema: {
+      input: z.string().describe('XML, JSON request body, or base64'),
+      original: z.string().optional().describe('For a return only: the original invoice it was issued against (XML, body, or base64)'),
+      previous_returns: z.array(z.string()).optional()
+        .describe('Returns already accepted against the same original, in any order; requires original'),
+    },
+  }, async ({ input, original, previous_returns }) => {
+    if (previous_returns?.length && original === undefined) {
+      return { ...text('previous_returns needs original (the invoice those returns were issued against).'), isError: true };
+    }
+    try {
+      return text(original === undefined ? validate(input) : validate(input, { original, previousReturns: previous_returns ?? [] }));
+    } catch (e) {
+      if (e instanceof ReturnContextError) return { ...text(`${e.code}: ${e.message}`), isError: true };
+      throw e;
+    }
+  });
 
   server.registerTool('get_template', {
     title: 'Get JoFotara sample document',
@@ -84,9 +102,14 @@ export function createMcpServer(version: string): McpServer {
     inputSchema: {
       name: z.enum(Object.keys(TEMPLATES) as [TemplateName, ...TemplateName[]]),
       format: z.enum(['xml', 'request-body']).default('xml'),
+      original: z.boolean().optional()
+        .describe('For a return template: return the invoice that sample was issued against instead, for validate_invoice'),
     },
-  }, async ({ name, format }) => {
-    const xml = TEMPLATES[name]();
+  }, async ({ name, format, original }) => {
+    if (original && !Object.hasOwn(TEMPLATE_ORIGINALS, name)) {
+      return { ...text(`original is only for return templates: ${Object.keys(TEMPLATE_ORIGINALS).join(', ')}.`), isError: true };
+    }
+    const xml = original ? TEMPLATE_ORIGINALS[name as keyof typeof TEMPLATE_ORIGINALS]() : TEMPLATES[name]();
     return text(format === 'xml' ? xml : toRequestBody(xml));
   });
 

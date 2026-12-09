@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>فاحص مستندات الفوترة · jofotara-kit</title>
+<meta name="description" content="Check a JoFotara (نظام الفوترة الوطني, Jordan national e-invoicing) invoice or return before you send it: UBL XML validation in the browser, with the manual page for every problem. Nothing is uploaded.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#cbc4b6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="JoFotara invoice checker · jofotara-kit">
+<meta property="og:description" content="Validate JoFotara (نظام الفوترة الوطني) UBL XML invoices and returns in your browser. Every problem with its manual page. Nothing is uploaded.">
+<meta property="og:url" content="https://balwahidi.github.io/jofotara-kit/">
+<link rel="icon" href="data:,">
+<link rel="preload" href="./fonts/noto-kufi-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./style.css">
+<script src="./app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#input" data-i18n="skip">انتقل إلى المستند</a>
+
+<div class="binder">
+  <header class="masthead">
+    <h1 data-i18n="pageTitle">فاحص مستندات الفوترة</h1>
+    <p class="brand" dir="ltr" lang="en">jofotara-kit</p>
+    <p class="running-ref" data-i18n="runningRef">القواعد مأخوذة من الدليل الفني لواجهة نظام الفوترة الوطني، الإصدار 1.4</p>
+    <p class="running-version" id="version"></p>
+    <button type="button" id="lang-toggle" class="lang-toggle" lang="en">English</button>
+  </header>
+
+  <nav class="rail" id="rail" aria-label="أقسام القواعد" data-i18n-label="railLabel">
+    <ol class="tabs" id="tabs"></ol>
+  </nav>
+
+  <main class="desk" id="main">
+    <noscript><p class="noscript">يحتاج هذا الفاحص إلى JavaScript، ويعمل بالكامل داخل متصفحك. This checker needs JavaScript; it runs entirely in your browser. <code dir="ltr">npx jofotara-kit validate invoice.xml</code></p></noscript>
+
+    <div class="spread">
+      <section class="exhibit sheet" aria-labelledby="input-heading">
+        <div class="column-head">
+          <h2 id="input-heading" data-i18n="inputHeading">المستند</h2>
+          <div class="toolbar">
+            <label class="select">
+              <span class="visually-hidden" data-i18n="examples">مثال</span>
+              <select id="examples"></select>
+            </label>
+            <label class="button file-button">
+              <span data-i18n="openFile">فتح ملف</span>
+              <input type="file" id="file" accept=".xml,.json,.txt,application/xml,text/xml,application/json,text/plain" class="visually-hidden">
+            </label>
+            <button type="button" id="clear" class="button button-quiet" data-i18n="clear">مسح</button>
+          </div>
+        </div>
+        <label for="input" class="input-label" data-i18n="inputLabel">XML أو جسم الطلب ⁦{"invoice":&nbsp;base64}⁩ أو base64</label>
+        <p class="privacy" id="privacy"><span data-i18n="privacy">يعمل الفحص داخل متصفحك فقط، ولا يُرفع أو يُحفظ أي شيء تلصقه.</span> <span data-i18n="privacyProof">وسياسة الصفحة تمنع أي اتصال بالشبكة:</span> <code dir="ltr">connect-src 'none'</code></p>
+        <textarea id="input" dir="ltr" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-describedby="privacy drop-hint input-message"></textarea>
+        <p id="drop-hint" class="hint" data-i18n="dropHint">يمكنك أيضاً إفلات ملف داخل المربع.</p>
+        <p id="input-message" class="input-message" role="alert"></p>
+
+        <section id="context" class="context" aria-labelledby="context-heading" hidden>
+          <div class="column-head">
+            <h3 id="context-heading" data-i18n="contextHeading">الفاتورة الأصلية والإرجاعات السابقة</h3>
+            <div class="toolbar">
+              <label class="button file-button">
+                <span data-i18n="openFile">فتح ملف</span>
+                <input type="file" id="original-file" data-i18n-label="openOriginalFile" aria-label="فتح ملف الفاتورة الأصلية" accept=".xml,.json,.txt,application/xml,text/xml,application/json,text/plain" class="visually-hidden">
+              </label>
+            </div>
+          </div>
+          <p id="context-intro" class="context-intro"></p>
+          <label for="original" class="input-label" data-i18n="originalLabel">الفاتورة الأصلية: XML أو جسم الطلب أو base64</label>
+          <textarea id="original" class="textarea-short" dir="ltr" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-describedby="context-intro original-message"></textarea>
+          <p id="original-message" class="input-message" role="alert"></p>
+          <ol id="previous" class="previous"></ol>
+          <button type="button" id="add-previous" class="button button-quiet" data-i18n="addPrevious">أضف إرجاعاً سابقاً</button>
+        </section>
+      </section>
+
+      <section class="board" id="board" aria-labelledby="results-heading">
+        <div class="acetate">
+          <p id="status" class="visually-hidden" role="status"></p>
+          <div id="results"></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="reference sheet">
+      <section class="pipeline" aria-labelledby="pipeline-heading">
+        <h2 id="pipeline-heading" data-i18n="pipelineHeading">شغّل نفس الفحص في مشروعك</h2>
+        <ul class="commands">
+          <li><code dir="ltr">npx jofotara-kit validate out/*.xml</code><span data-i18n="pipelineValidate">افحص الملفات في CI أو قبل الإرسال</span></li>
+          <li><code dir="ltr">docker run --rm -i ghcr.io/balwahidi/jofotara-kit validate &lt; invoice.xml</code><span data-i18n="pipelineDocker">نفس الفحص عبر Docker</span></li>
+          <li><code dir="ltr">docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/balwahidi/jofotara-kit</code><span data-i18n="pipelineMock">نسخة محلية تحاكي واجهة الفوترة على المنفذ 8080</span></li>
+        </ul>
+      </section>
+
+      <section class="index" aria-labelledby="rules-heading">
+        <details id="rules">
+          <summary><h2 id="rules-heading"><span data-i18n="rulesHeading">فهرس القواعد</span> <span class="index-count" id="rules-count"></span></h2></summary>
+          <label class="index-filter">
+            <span data-i18n="rulesFilter">ابحث بالرمز أو النص</span>
+            <input type="search" id="rules-filter" autocomplete="off" spellcheck="false">
+          </label>
+          <div class="table-scroll">
+            <table class="rules-table" id="rules-table">
+              <thead><tr><th scope="col" data-i18n="colRule">القاعدة</th><th scope="col" data-i18n="colSeverity">الدرجة</th><th scope="col" data-i18n="colSource">المصدر</th><th scope="col" data-i18n="colTitle">العنوان</th></tr></thead>
+            </table>
+          </div>
+          <p class="index-none" id="rules-none" hidden data-i18n="rulesNone">لا توجد قاعدة تطابق هذا البحث.</p>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <footer class="colophon">
+    <p id="footer-engine">محرك الفحص نفسه المستخدم في ⁦npx jofotara-kit validate⁩</p>
+    <ul class="footer-links">
+      <li><a href="https://github.com/balwahidi/jofotara-kit" data-i18n="github">المصدر على GitHub</a></li>
+      <li><a href="https://www.npmjs.com/package/jofotara-kit" data-i18n="npm">npm</a></li>
+      <li><a href="https://github.com/balwahidi/jofotara-kit/blob/main/README.ar.md" data-i18n="guide">الدليل بالعربية</a></li>
+      <li><a href="https://github.com/balwahidi/jofotara-kit/issues" data-i18n="report">أبلغ عن مشكلة</a></li>
+      <li><a href="./licenses.txt" data-i18n="licenses">التراخيص</a></li>
+    </ul>
+    <p class="disclaimer" data-i18n="disclaimer">الأداة غير تابعة لدائرة ضريبة الدخل والمبيعات.</p>
+  </footer>
+</div>
+</body>
+</html>

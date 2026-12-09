@@ -155,3 +155,14 @@ export const TEMPLATES = {
 } satisfies Record<string, () => string>;
 
 export type TemplateName = keyof typeof TEMPLATES;
+
+/** Dated a day before today, so a return template made just before midnight is never dated before it (JOF-STA-008). */
+const originalDate = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+/** The invoice each return sample was issued against, to check the pair with `validate(ret, { original })`. */
+export const TEMPLATE_ORIGINALS = {
+  'credit-note': () => sampleInvoice({ ...SAMPLE_ORIGINAL, issueDate: originalDate() }),
+  'income-credit-note': () => sampleInvoice({ ...SAMPLE_ORIGINAL, issueDate: originalDate(), track: 'income' }),
+  'receivable-credit-note': () => sampleInvoice({ ...SAMPLE_ORIGINAL, issueDate: originalDate(), ...receivable }),
+  'income-receivable-credit-note': () => sampleInvoice({ ...SAMPLE_ORIGINAL, issueDate: originalDate(), ...receivable, track: 'income' }),
+} satisfies Partial<Record<TemplateName, () => string>>;

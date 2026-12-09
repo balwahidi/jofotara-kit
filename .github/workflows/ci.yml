@@ -30,3 +30,6 @@ jobs:
                       receivable-invoice receivable-credit-note income-receivable-invoice income-receivable-credit-note; do
             node dist/cli.js template "$name" | node dist/cli.js validate
           done
+      - name: Browser playground builds
+        if: matrix.node == '24.x'
+        run: npm run site:typecheck && npm run site:build
