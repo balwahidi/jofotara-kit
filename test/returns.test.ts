@@ -111,6 +111,17 @@ describe('validate with a return context', () => {
     assert.deepEqual(sta(validate(part(2, 2.5, 0.05), { original: cable, previousReturns: [first] })), ['JOF-STA-010']);
   });
 
+  it('measures a whole returned line against its recorded amount', () => {
+    // 2 Widgets for 20 less a discount of 0.002, and a Book that stays sold, so the invoice total has room.
+    const two = sampleInvoice({ id: 'INV-W', uuid: ORIGINAL.uuid, issueDate: '2026-12-01', lines: [{ id: 1, name: 'Widget', qty: 2, price: 10, discount: 0.002, taxRate: 0 }, { id: 2, name: 'Book', qty: 1, price: 5, taxRate: 0 }] });
+    const ref = { id: 'INV-W', uuid: ORIGINAL.uuid, payable: validate(two).invoice!.payable };
+    const widgets = (discount: number) => sampleCreditNote(ref, { id: 'R1', uuid: '00000000-0000-4000-8000-000000000001', issueDate: '2026-12-02', lines: [{ id: 1, name: 'Widget', qty: 2, price: 10, discount, taxRate: 0 }] });
+    const r = validate(widgets(0), { original: two });
+    assert.deepEqual(sta(r), ['JOF-STA-010']);
+    assert.match(r.findings[0]!.message, /2 returned for 20 before tax, but 2 of the 2 sold came to 19\.998/);
+    assert.deepEqual(sta(validate(widgets(0.002), { original: two })), []);
+  });
+
   it('holds a return to its own share while units of the line are left', () => {
     // 3 Pens at 10 with a line discount of 3: 9 each before tax. Zero-rated, so only the split is measured.
     const pens = sampleInvoice({ id: 'INV-P', uuid: ORIGINAL.uuid, issueDate: '2026-12-01', lines: [{ id: 1, name: 'Pen', qty: 3, price: 10, discount: 3, taxRate: 0 }] });
