@@ -65,19 +65,24 @@ npm install jofotara-kit
 
 ### جولة في خمس دقائق
 
+1. احصل على نموذج فاتورة مبيعات بالشكل الذي يتوقعه الدليل.
+2. افحصه (عدّل فيه أولاً إن أردت أن ترى كيف يُكتشف الخطأ).
+3. شغّل نسخة محلية من نظام الفوترة على المنفذ 8080.
+4. من طرفية أخرى، أرسل النموذج إليها.
+
 </div>
 
 ```bash
-# 1. نموذج فاتورة مبيعات بالشكل الذي يتوقعه الدليل
+# 1
 npx jofotara-kit template invoice > invoice.xml
 
-# 2. افحصه (عدّل فيه أولاً إن أردت أن ترى كيف يُكتشف الخطأ)
+# 2
 npx jofotara-kit validate invoice.xml
 
-# 3. شغّل نسخة محلية من نظام الفوترة على المنفذ 8080
+# 3
 npx jofotara-kit serve --port 8080
 
-# 4. من طرفية أخرى، أرسل النموذج إليها
+# 4
 curl -s http://127.0.0.1:8080/core/invoices/ \
   -H "Client-Id: test" -H "Secret-Key: test" -H "Content-Type: application/json" \
   -d "$(npx jofotara-kit template invoice --body)"
