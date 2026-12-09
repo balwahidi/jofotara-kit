@@ -31,6 +31,12 @@ npx jofotara-kit serve --port 8080             # local mock of POST /core/invoic
 npx jofotara-kit send INV-1.xml RET-1.xml      # send in order to the mock; classify each answer
 ```
 
+No Node.js in the project? The CLI runs from Docker: `docker run --rm -i ghcr.io/balwahidi/jofotara-kit validate < invoice.xml`,
+and `docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/balwahidi/jofotara-kit` starts the mock. Files are read from `/work`
+(`-v "$PWD:/work"`). In a container `send` must reach the mock with `--base-url http://host.docker.internal:8080`.
+To show a person why a document fails, point them to the playground at https://balwahidi.github.io/jofotara-kit/
+(runs in their browser, uploads nothing).
+
 If the `jofotara` MCP server is connected, prefer its tools (`build_invoice`, `build_credit_note`,
 `validate_invoice`, `get_template`, `list_rules`, `explain_rule`) — same engine.
 

@@ -1,6 +1,6 @@
 {
   "name": "jofotara-kit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Document builder, safe submission client, XML validator, local mock server and AI agent skill for JoFotara (Jordan ISTD e-invoicing) integrations.",
   "type": "module",
   "bin": {
@@ -26,7 +26,10 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
     "prepare": "tsc",
-    "prepublishOnly": "npm run build && npm test"
+    "prepublishOnly": "npm run build && npm test",
+    "site:build": "node site/build.mjs",
+    "site:dev": "node site/build.mjs --serve",
+    "site:typecheck": "tsc -p site/tsconfig.json"
   },
   "keywords": [
     "jofotara",
@@ -60,6 +63,7 @@
   },
   "devDependencies": {
     "@types/node": "24.13.5",
+    "esbuild": "0.28.2",
     "typescript": "6.0.3"
   }
 }

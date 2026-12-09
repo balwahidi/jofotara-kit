@@ -1,6 +1,6 @@
 # jofotara-kit
 
-**[اقرأ الدليل بالعربية](README.ar.md)**
+**[اقرأ الدليل بالعربية](README.ar.md)** · **[Check a document in your browser](https://balwahidi.github.io/jofotara-kit/)**
 
 **The JoFotara sandbox that doesn't exist — plus a document builder, a safe submission client, a validator and an AI agent skill.**
 
@@ -51,6 +51,39 @@ To use it from your code, tests or CI, install it (Node.js 22.18 or later):
 ```bash
 npm install jofotara-kit
 ```
+
+To check one document by hand, paste it into the
+[playground](https://balwahidi.github.io/jofotara-kit/). It runs the same validator in your
+browser, in Arabic or English, and nothing you paste leaves the page.
+
+### Without Node.js
+
+The CLI also runs from a Docker image, for PHP, .NET, Python or Java projects that don't use Node:
+
+```bash
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/balwahidi/jofotara-kit        # the mock on http://127.0.0.1:8080
+docker run --rm -i ghcr.io/balwahidi/jofotara-kit validate < invoice.xml
+docker run --rm -v "$PWD:/work" ghcr.io/balwahidi/jofotara-kit validate out/*.xml
+docker run --rm -i ghcr.io/balwahidi/jofotara-kit build < sale.json > invoice.xml
+```
+
+The image reads files from `/work`, so mount the folder that holds them. A return's `original`
+and `previousReturns` paths must stay inside it. In Git Bash, put `MSYS_NO_PATHCONV=1` before
+`docker` so the `/work` path is not rewritten.
+
+PowerShell has no `<` and does not expand `*.xml`, so mount the folder and name each file:
+
+```powershell
+docker run --rm -v "${PWD}:/work" ghcr.io/balwahidi/jofotara-kit validate invoice.xml
+```
+
+Windows PowerShell 5.1 re-encodes anything written with `>` as UTF-16, which breaks the XML. Use
+PowerShell 7.4 or later, or read the output of `build` from your own code.
+
+Inside a container, `127.0.0.1` is the container itself. To `send` to the mock running on your
+machine, add `--base-url http://host.docker.internal:8080` (on Linux, also pass
+`--add-host=host.docker.internal:host-gateway` to `docker run`). With `--production`, pass the
+credentials through with `-e JOFOTARA_CLIENT_ID -e JOFOTARA_SECRET_KEY`.
 
 ## Build documents
 
@@ -225,6 +258,8 @@ the real response shape. The mock QR decodes to `JOFOTARA-KIT MOCK|NOT A TAX DOC
 ```bash
 # have your test suite write the XML your integration generates to out/, then:
 npx jofotara-kit validate out/*.xml
+# or, without Node:
+docker run --rm -v "$PWD:/work" ghcr.io/balwahidi/jofotara-kit validate out/*.xml
 ```
 
 Or as a library:

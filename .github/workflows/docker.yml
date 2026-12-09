@@ -1,0 +1,139 @@
+name: docker
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: github.event_name != 'pull_request'
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build test image (amd64)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: jofotara-kit:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          img=jofotara-kit:test
+
+          for n in invoice credit-note income-invoice income-credit-note receivable-invoice receivable-credit-note income-receivable-invoice income-receivable-credit-note; do
+            echo "::group::template $n"
+            docker run --rm "$img" template "$n" | docker run --rm -i "$img" validate
+            echo "::endgroup::"
+          done
+
+          dir="$RUNNER_TEMP/work"
+          mkdir -p "$dir"
+          docker run --rm "$img" template invoice > "$dir/invoice.xml"
+          chmod 755 "$dir"
+          chmod 644 "$dir/invoice.xml"
+          docker run --rm -v "$dir:/work" "$img" validate invoice.xml
+
+          if echo '<Invoice/>' | docker run --rm -i "$img" validate; then
+            echo "broken document passed validation" >&2
+            exit 1
+          fi
+
+          uid="$(docker run --rm --entrypoint id "$img" -u)"
+          echo "uid=$uid"
+          if [ "$uid" = "0" ]; then
+            echo "container runs as root" >&2
+            exit 1
+          fi
+
+          body="$(docker run --rm "$img" template invoice --body)"
+          docker run -d --name mock -p 8080:8080 "$img"
+          trap 'docker logs mock || true; docker rm -f mock >/dev/null 2>&1 || true' ERR
+          ready=0
+          for _ in $(seq 1 40); do
+            if curl -s -o /dev/null http://127.0.0.1:8080/; then ready=1; break; fi
+            sleep 0.5
+          done
+          [ "$ready" = 1 ] || { echo "mock did not start" >&2; false; }
+
+          resp="$(curl -sS -X POST http://127.0.0.1:8080/core/invoices/ \
+            -H 'Client-Id: test' -H 'Secret-Key: test' -H 'Content-Type: application/json' \
+            --data "$body")"
+          echo "$resp"
+          echo "$resp" | jq -e '.EINV_STATUS == "SUBMITTED" and .EINV_RESULTS.status == "PASS" and (.EINV_QR | type == "string" and length > 0)' > /dev/null
+
+          start=$(date +%s)
+          docker stop -t 5 mock
+          took=$(( $(date +%s) - start ))
+          echo "docker stop took ${took}s"
+          [ "$took" -lt 3 ] || { echo "SIGTERM not forwarded (stop took ${took}s)" >&2; false; }
+          trap - ERR
+          docker rm mock
+
+      - name: Log in to ghcr.io
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        if: github.event_name != 'pull_request'
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=edge,branch=main
+
+      - name: Build and push (amd64 + arm64)
+        id: push
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # The push is a second build, so test exactly what was pushed, on both platforms.
+      - name: Smoke test the pushed image (amd64 + arm64)
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for platform in linux/amd64 linux/arm64; do
+            for n in invoice credit-note income-invoice income-credit-note receivable-invoice receivable-credit-note income-receivable-invoice income-receivable-credit-note; do
+              docker run --rm --platform "$platform" "$IMAGE" template "$n" | docker run --rm -i --platform "$platform" "$IMAGE" validate
+            done
+            echo "$platform ok"
+          done

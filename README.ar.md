@@ -2,7 +2,7 @@
 
 # jofotara-kit
 
-**[English](README.md)**
+**[English](README.md)** · **[افحص مستنداً في متصفحك](https://balwahidi.github.io/jofotara-kit/?lang=ar)**
 
 **بيئة التجربة التي لا يوفّرها نظام الفوترة الوطني — مع منشئ للفواتير، وعميل إرسال آمن، وأداة تحقق، ومهارة لوكلاء الذكاء الاصطناعي.**
 
@@ -27,6 +27,39 @@ npm install jofotara-kit
 ```
 
 <div dir="rtl">
+
+لفحص مستند واحد يدوياً، الصقه في [صفحة الفحص](https://balwahidi.github.io/jofotara-kit/?lang=ar). تعمل بأداة التحقق نفسها داخل متصفحك، بالعربية أو الإنجليزية، ولا يخرج شيء مما تلصقه من الصفحة.
+
+### بدون Node.js
+
+أداة سطر الأوامر متاحة أيضاً عبر Docker، للمشاريع المكتوبة بـ PHP أو .NET أو Python أو Java:
+
+</div>
+
+```bash
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/balwahidi/jofotara-kit        # خادم المحاكاة على http://127.0.0.1:8080
+docker run --rm -i ghcr.io/balwahidi/jofotara-kit validate < invoice.xml
+docker run --rm -v "$PWD:/work" ghcr.io/balwahidi/jofotara-kit validate out/*.xml
+docker run --rm -i ghcr.io/balwahidi/jofotara-kit build < sale.json > invoice.xml
+```
+
+<div dir="rtl">
+
+تقرأ الصورة الملفات من المجلد `/work`، فاربط به المجلد الذي يحتوي ملفاتك، ويجب أن تبقى مسارات `original` و`previousReturns` في ملف الإرجاع داخله. في Git Bash ضع `MSYS_NO_PATHCONV=1` قبل `docker` حتى لا يُغيَّر المسار `/work`.
+
+لا يدعم PowerShell الرمز `<` ولا يوسّع `*.xml`، فاربط المجلد واذكر كل ملف باسمه:
+
+</div>
+
+```powershell
+docker run --rm -v "${PWD}:/work" ghcr.io/balwahidi/jofotara-kit validate invoice.xml
+```
+
+<div dir="rtl">
+
+يحوّل Windows PowerShell 5.1 أي مخرجات تُكتب بـ `>` إلى ترميز UTF-16 فيفسد ملف XML؛ استخدم PowerShell 7.4 أو أحدث، أو اقرأ مخرجات `build` من شيفرتك مباشرة.
+
+داخل الحاوية يشير `127.0.0.1` إلى الحاوية نفسها، فلإرسال الفواتير بـ `send` إلى خادم المحاكاة على جهازك أضف `--base-url http://host.docker.internal:8080` (وعلى Linux مرّر أيضاً `--add-host=host.docker.internal:host-gateway` إلى `docker run`). ومع `--production` مرّر بيانات الاعتماد بـ `-e JOFOTARA_CLIENT_ID -e JOFOTARA_SECRET_KEY`.
 
 ## البدء السريع
 

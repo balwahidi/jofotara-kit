@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- **Playground:** [balwahidi.github.io/jofotara-kit](https://balwahidi.github.io/jofotara-kit/)
+  checks a document in the browser with the same validator, in Arabic or English. Nothing you
+  paste is uploaded or saved: the page makes no requests, and its content security policy blocks
+  connections.
+- **Docker image:** `ghcr.io/balwahidi/jofotara-kit` runs the CLI without Node.js, for PHP, .NET,
+  Python or Java projects. With no arguments it starts the mock on port 8080. Images are built
+  for amd64 and arm64.
+- The library and the CLI are unchanged.
+
 ## 0.3.0
 
 - **Submission client.** `createClient({ baseUrl, clientId, secretKey }).submit(document)` sends a

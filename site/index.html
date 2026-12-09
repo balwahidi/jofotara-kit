@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>JoFotara invoice checker · jofotara-kit</title>
+<meta name="description" content="Check a JoFotara (نظام الفوترة الوطني, Jordan national e-invoicing) invoice or return before you send it: UBL XML validation in the browser, with the manual page for every problem. Nothing is uploaded.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="JoFotara invoice checker · jofotara-kit">
+<meta property="og:description" content="Validate JoFotara (نظام الفوترة الوطني) UBL XML invoices and returns in your browser. Every problem with its manual page. Nothing is uploaded.">
+<meta property="og:url" content="https://balwahidi.github.io/jofotara-kit/">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<script src="./app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#input" data-i18n="skip">Skip to the document</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <div class="header-text">
+      <p class="brand" dir="ltr">jofotara-kit</p>
+      <h1 data-i18n="pageTitle">JoFotara invoice checker</h1>
+      <p class="lead" data-i18n="lead">Paste a JoFotara (Jordan national e-invoicing) invoice or return to see every problem, with the page number from the technical manual.</p>
+      <p class="privacy" data-i18n="privacy">Checks run entirely in your browser. Nothing you paste is uploaded or saved.</p>
+    </div>
+    <button type="button" id="lang-toggle" class="lang-toggle" lang="ar">العربية</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <noscript><p class="noscript">This checker needs JavaScript. It runs entirely in your browser; nothing is uploaded. You can also run <code>npx jofotara-kit validate invoice.xml</code>.</p></noscript>
+
+  <div class="columns">
+    <section class="panel" aria-labelledby="input-heading">
+      <h2 id="input-heading" data-i18n="inputHeading">Document</h2>
+      <div class="toolbar">
+        <label class="field">
+          <span data-i18n="examples">Load an example</span>
+          <select id="examples"></select>
+        </label>
+        <label class="button file-button">
+          <span data-i18n="openFile">Open file</span>
+          <input type="file" id="file" accept=".xml,.json,.txt,application/xml,text/xml,application/json,text/plain" class="visually-hidden">
+        </label>
+        <button type="button" id="clear" class="button" data-i18n="clear">Clear</button>
+      </div>
+      <label for="input" class="input-label" data-i18n="inputLabel">Document: XML, the request body {"invoice": base64}, or base64</label>
+      <textarea id="input" dir="ltr" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-describedby="drop-hint input-message"></textarea>
+      <p id="drop-hint" class="hint" data-i18n="dropHint">or drag a file here</p>
+      <p id="input-message" class="input-message" role="alert"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="results-heading">
+      <h2 id="results-heading" data-i18n="resultsHeading">Results</h2>
+      <p id="status" class="visually-hidden" role="status"></p>
+      <div id="results"></div>
+    </section>
+  </div>
+
+  <section class="section" aria-labelledby="pipeline-heading">
+    <h2 id="pipeline-heading" data-i18n="pipelineHeading">Run the same checks in your pipeline</h2>
+    <ul class="commands">
+      <li><code dir="ltr">npx jofotara-kit validate out/*.xml</code><span data-i18n="pipelineValidate">validate files in CI or before sending</span></li>
+      <li><code dir="ltr">docker run --rm -i ghcr.io/balwahidi/jofotara-kit validate &lt; invoice.xml</code><span data-i18n="pipelineDocker">the same check with Docker</span></li>
+      <li><code dir="ltr">docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/balwahidi/jofotara-kit</code><span data-i18n="pipelineMock">local mock of the JoFotara API on port 8080</span></li>
+    </ul>
+  </section>
+
+  <section class="section" aria-labelledby="rules-heading">
+    <details id="rules">
+      <summary><h2 id="rules-heading" data-i18n="rulesHeading">All rules</h2></summary>
+      <label class="field rules-filter">
+        <span data-i18n="rulesFilter">Search by id or text</span>
+        <input type="search" id="rules-filter" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="table-scroll">
+        <table class="rules-table">
+          <thead><tr><th scope="col" data-i18n="colRule">Rule</th><th scope="col" data-i18n="colSeverity">Severity</th><th scope="col" data-i18n="colSource">Source</th><th scope="col" data-i18n="colTitle">Title</th></tr></thead>
+          <tbody id="rules-body"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p id="footer-engine">Same engine as npx jofotara-kit validate</p>
+    <ul class="footer-links">
+      <li><a href="https://github.com/balwahidi/jofotara-kit" data-i18n="github">GitHub</a></li>
+      <li><a href="https://www.npmjs.com/package/jofotara-kit" data-i18n="npm">npm</a></li>
+      <li><a href="https://github.com/balwahidi/jofotara-kit/blob/main/README.ar.md" data-i18n="guide">Arabic guide</a></li>
+      <li><a href="https://github.com/balwahidi/jofotara-kit/issues" data-i18n="report">Report a problem</a></li>
+      <li><a href="./licenses.txt" data-i18n="licenses">Licenses</a></li>
+    </ul>
+    <p class="disclaimer" data-i18n="disclaimer">Not affiliated with the Income and Sales Tax Department (ISTD).</p>
+  </div>
+</footer>
+</body>
+</html>
