@@ -77,6 +77,40 @@ describe('validate with a return context', () => {
     assert.doesNotMatch(message, /\d\.\d{7,}/);
   });
 
+  it('flags a returned line that skips its share of the original discount', () => {
+    // The original sold 2 Widgets at 10 with a line discount of 1, so each came to 9.5 before tax.
+    const noDiscount = returnOf(1, [{ ...WIDGET, discount: 0 }]);
+    const r = validate(noDiscount, { original });
+    assert.deepEqual(sta(r), ['JOF-STA-010']);
+    assert.match(r.findings[0]!.message, /1 returned for 10 before tax, but 1 of the 2 sold came to 9\.5/);
+    // A larger discount refunds less, which is the seller's call, not an over-refund.
+    assert.deepEqual(sta(validate(returnOf(2, [{ ...WIDGET, discount: 1 }]), { original })), []);
+  });
+
+  it('measures the discount share across all returns of a line', () => {
+    const first = returnOf(1, [{ ...WIDGET, discount: 0.4 }]);
+    // 9.6 + 9.6 = 19.2 for both Widgets, against 19 on the original.
+    assert.deepEqual(sta(validate(returnOf(2, [{ ...WIDGET, discount: 0.4 }]), { original, previousReturns: [first] })), ['JOF-STA-010']);
+    // 9.6 + 9.4 = 19: the second return makes up for the first.
+    assert.deepEqual(sta(validate(returnOf(2, [{ ...WIDGET, discount: 0.6 }]), { original, previousReturns: [first] })), []);
+  });
+
+  it('leaves a different unit price to JOF-STA-009 alone', () => {
+    assert.deepEqual(sta(validate(returnOf(1, [{ ...BOOK, price: 4 }]), { original })), ['JOF-STA-009']);
+  });
+
+  it('accepts uneven splits that round to the fils', () => {
+    // A discount of 0.1 over 3 Pens: 0.033 + 0.033 + 0.034, so the first two each refund a little
+    // over a third. Zero-rated, so only the discount split is measured.
+    const thirds = sampleInvoice({ id: 'INV-3', uuid: ORIGINAL.uuid, issueDate: '2026-12-01', lines: [{ id: 1, name: 'Pen', qty: 3, price: 1, discount: 0.1, taxRate: 0 }] });
+    const ref = { id: 'INV-3', uuid: ORIGINAL.uuid, payable: validate(thirds).invoice!.payable };
+    const part = (n: number, discount: number) => sampleCreditNote(ref, { id: `R${n}`, uuid: `00000000-0000-4000-8000-00000000000${n}`, issueDate: '2026-12-02', lines: [{ id: 1, name: 'Pen', qty: 1, price: 1, discount, taxRate: 0 }] });
+    const [a, b, c] = [part(1, 0.033), part(2, 0.033), part(3, 0.034)];
+    assert.deepEqual(sta(validate(a, { original: thirds })), []);
+    assert.deepEqual(sta(validate(b, { original: thirds, previousReturns: [a] })), []);
+    assert.deepEqual(sta(validate(c, { original: thirds, previousReturns: [a, b] })), []);
+  });
+
   it('flags a reference to another invoice, naming the original UUID', () => {
     const other = sampleCreditNote({ ...ORIGINAL, uuid: '11111111-2222-4333-8444-555555555555' }, { lines: [WIDGET] });
     const r = validate(other, { original });

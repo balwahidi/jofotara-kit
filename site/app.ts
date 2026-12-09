@@ -137,6 +137,7 @@ function applyLanguage() {
     const value = t[node.dataset.i18nLabel as keyof Strings];
     if (typeof value === 'string') node.setAttribute('aria-label', value);
   }
+  $<HTMLParagraphElement>('context-intro').textContent = t.contextIntro(RETURN_CONTEXT_RULES);
   const toggle = $<HTMLButtonElement>('lang-toggle');
   toggle.textContent = t.otherLang;
   toggle.lang = lang === 'ar' ? 'en' : 'ar';

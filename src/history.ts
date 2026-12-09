@@ -47,7 +47,20 @@ export function checkHistory(
       (o.category !== line.category || o.rate !== line.rate) && `tax ${line.category} ${line.rate}% vs ${o.category} ${o.rate}%`,
     ].filter(Boolean);
     if (diffs.length) out.push(finding('JOF-STA-009', `Return line ${line.id}: ${diffs.join(', ')} (original values required).`));
-    const before = priorReturns.flatMap((r) => r.lines).filter((l) => l.id === line.id).reduce((t, l) => t + l.quantity, 0);
+    const priorLines = priorReturns.flatMap((r) => r.lines).filter((l) => l.id === line.id);
+    const before = priorLines.reduce((t, l) => t + l.quantity, 0);
+    // A returned unit is worth what it cost on the original line, net of its share of the line
+    // discount; across all returns of the line, the refund may not outgrow that share. A different
+    // unit price is already JOF-STA-009, so only same-price lines are measured here.
+    if (o.quantity > 0 && near(o.price, line.price)) {
+      const returned = before + line.quantity;
+      const net = priorLines.reduce((t, l) => t + l.extension, 0) + line.extension;
+      const share = (o.extension * returned) / o.quantity;
+      // Each return rounds its amounts on its own, so allow 1 fils per return of this line.
+      if (net > share + EPS * (priorLines.length + 1) + 1e-6 * Math.abs(share)) {
+        out.push(finding('JOF-STA-010', `Line ${line.id} ("${o.name}"): ${fmt(returned)} returned for ${fmt(net)} before tax, but ${fmt(returned)} of the ${fmt(o.quantity)} sold came to ${fmt(share)} on the original.`));
+      }
+    }
     if (before + line.quantity > o.quantity + 1e-9) {
       out.push(finding('JOF-STA-005', `Line ${line.id} ("${o.name}"): returning ${fmt(line.quantity)} after ${fmt(before)} already returned, but only ${fmt(o.quantity)} ${o.quantity === 1 ? 'was' : 'were'} sold.`));
     }

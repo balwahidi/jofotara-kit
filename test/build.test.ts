@@ -18,6 +18,9 @@ const invoice = (o: Partial<InvoiceInput> = {}) =>
 const creditNote = (o: Partial<CreditNoteInput> & Pick<CreditNoteInput, 'original' | 'lines'>) =>
   buildCreditNote({ id: 'RET-1', icv: 2, issueDate: date, reason: 'Customer return', ...o });
 const clean = (xml: string, label = '') => assert.deepEqual(validate(xml).findings, [], label);
+/** A built return also passes the history rules (JOF-STA) against its original and earlier returns. */
+const againstHistory = (xml: string, original: string, previousReturns: string[], label = '') =>
+  assert.deepEqual(validate(xml, { original, previousReturns }).findings, [], label);
 const code = (f: () => unknown) => {
   try {
     f();
@@ -263,9 +266,14 @@ describe('random invoices and return sequences', () => {
         const quantity = r() < 0.3 ? remaining : Math.max(0.000001, Math.floor(remaining * r() * 1e6) / 1e6);
         const ret = creditNote({ original: inv.xml, previousReturns: previous, lines: [{ lineId, quantity }], id: `R-${i}-${step}`, icv: 1000 + step });
         clean(ret.xml, `return ${i}.${step}`);
+        againstHistory(ret.xml, inv.xml, previous, `return ${i}.${step}`);
         previous.push(ret.xml);
       }
-      if (invLeft(inv.xml, previous).length) previous.push(creditNote({ original: inv.xml, previousReturns: previous, lines: 'all', id: `R-${i}-all`, icv: 2000 }).xml);
+      if (invLeft(inv.xml, previous).length) {
+        const rest = creditNote({ original: inv.xml, previousReturns: previous, lines: 'all', id: `R-${i}-all`, icv: 2000 }).xml;
+        againstHistory(rest, inv.xml, previous, `return ${i}.all`);
+        previous.push(rest);
+      }
       const sum = previous.reduce((s, x) => s + Math.round(readDocument(x).totals.payable * 1e6), 0);
       assert.equal(sum, Math.round(inv.document.totals.payable * 1e6), `returns of invoice ${i} add up`);
     }

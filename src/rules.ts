@@ -101,6 +101,7 @@ const defs = {
   'JOF-STA-007': ['error', 'manual', 'p.23, p.44, p.70', 'Return type name differs from the original invoice', 'A return uses the original track and payment terms: 011→011, 021→021, 012→012, 022→022, 013→013, 023→023.'],
   'JOF-STA-008': ['error', 'inferred', undefined, 'Return is dated before the original invoice', 'IssueDate of a return must be on or after the original IssueDate.'],
   'JOF-STA-009': ['error', 'manual', 'p.29', 'Return line does not match an original line', 'Use the original line number, item name, unit price, tax category and rate for every returned line.'],
+  'JOF-STA-010': ['error', 'inferred', undefined, 'Return line refunds more than its share of the original line', 'Returns are on quantities (p.22), so each returned unit is worth what it cost on the original line. Give the returned units their share of the original line discount: discount × returned quantity ÷ quantity sold.'],
 } as const satisfies Record<string, Def>;
 
 export type RuleId = keyof typeof defs;

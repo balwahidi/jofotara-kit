@@ -118,5 +118,7 @@ models the manual; it is not the government system. Say so to the user.
 - Returning a receivable (022) invoice as 012 → `JOF-STA-007`.
 - Renumbering return lines 1..n instead of the original line numbers → `JOF-STA-009`.
 - Returning more than was sold across several returns → `JOF-STA-005`.
+- Returning units at full price when the original line had a discount → `JOF-STA-010`. A returned
+  unit carries its share of the line discount: discount × returned quantity ÷ quantity sold.
 
 Field map, formulas and special-sales details: [reference.md](reference.md).

@@ -112,7 +112,8 @@ const en = {
   copyFailed: 'Copy failed',
   copyNote: 'Check the report for tax numbers or names before sharing it.',
   contextHeading: 'Original invoice and earlier returns',
-  contextIntro: 'A return is compared with the invoice it returns from and the returns already issued against it. This runs 8 more rules.',
+  contextIntro: (n: number) =>
+    `A return is compared with the invoice it returns from and the returns already issued against it. This runs ${n} more rules.`,
   originalLabel: 'Original invoice: XML, request body or base64',
   previousLabel: (n: number) => `Earlier return ${n}`,
   removePrevious: (n: number) => `Remove earlier return ${n}`,
@@ -254,7 +255,7 @@ const ar: Strings = {
   copyFailed: 'تعذّر النسخ',
   copyNote: 'قبل مشاركة التقرير تأكّد من خلوّه من الأرقام الضريبية والأسماء.',
   contextHeading: 'الفاتورة الأصلية والإرجاعات السابقة',
-  contextIntro: 'يُقارَن الإرجاع بالفاتورة التي صدر عنها وبالإرجاعات التي سبقته عليها، فتُطبَّق 8 قواعد إضافية.',
+  contextIntro: (n) => `يُقارَن الإرجاع بالفاتورة التي صدر عنها وبالإرجاعات التي سبقته عليها، فتُطبَّق ${arRules(n)} إضافية.`,
   originalLabel: 'الفاتورة الأصلية: XML أو جسم الطلب أو base64',
   previousLabel: (n) => `إرجاع سابق ${n}`,
   removePrevious: (n) => `احذف الإرجاع السابق ${n}`,

@@ -12,13 +12,16 @@
   Python or Java projects. With no arguments it starts the mock on port 8080. Images are built
   for amd64 and arm64.
 - **Check a return against its original.** `validate(input, { original, previousReturns })` also
-  runs JOF-STA-001/002/003/004/005/007/008/009 on a return, against its original invoice and the
-  returns already accepted against it; until now these ran only inside the mock. The report gains
+  runs JOF-STA-001/002/003/004/005/007/008/009/010 on a return, against its original invoice and
+  the returns already accepted against it; until now these ran only inside the mock. The report gains
   `checkedAgainst`, and a context that cannot be used throws `ReturnContextError` with a `code`.
   `TEMPLATE_ORIGINALS` gives the invoice behind each return template. In the CLI:
   `validate --original FILE [--previous FILE]...` and `template <return> --original`; in MCP:
   `validate_invoice` takes `original` and `previous_returns`, `get_template` takes `original`.
   The playground asks for the original invoice when you paste a return.
+- **New rule JOF-STA-010** (error, inferred): a returned line may not refund more than its share of
+  the original line after its discount. Returning one of two discounted units at full price used
+  to pass every check. Returns built with `buildCreditNote` already split discounts this way.
 - `validate(input)` without a context behaves as before. The mock shares the new code, with two
   small fixes: a resubmitted return is reported as JOF-STA-001 without also counting against its
   own quantities, and JOF-STA-005 messages print rounded amounts ("31.2", not

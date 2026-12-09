@@ -206,8 +206,9 @@ the `JOFOTARA_CLIENT_ID` and `JOFOTARA_SECRET_KEY` environment variables. Exit s
 On its own, `validate` checks a return (381) as a document. It cannot tell whether the return
 matches the invoice it refers to, or whether earlier returns already used up a line. Give it the
 original invoice and the returns already accepted against it, and it also runs the history rules
-the mock applies: JOF-STA-001, 002, 003, 004, 005, 007, 008 and 009 (duplicate document or number,
-reference to the original, type name, lines, date, and quantities returned beyond what was sold).
+the mock applies: JOF-STA-001, 002, 003, 004, 005, 007, 008, 009 and 010 (duplicate document or
+number, reference to the original, type name, lines, date, quantities returned beyond what was
+sold, and returned units refunded above their share of the original line discount).
 
 ```bash
 npx jofotara-kit validate RET-1002.xml --original INV-1001.xml --previous RET-1001.xml
