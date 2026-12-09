@@ -74,7 +74,8 @@ export function createMcpServer(version: string): McpServer {
       '{"invoice": "<base64>"} request body, or bare base64. Returns ok/errors/warnings and every finding with rule id, ' +
       'path, source (ISTD manual page) and the exact fix. Run it on every XML you generate. For a return (381), pass ' +
       'the original invoice and the returns already accepted against it to also check the JOF-STA rules (matching ' +
-      'reference, type name, lines, dates, and quantities not returned beyond what was sold).',
+      'reference, type name, lines, dates, quantities not returned beyond what was sold, and no line refunded above ' +
+      'its share of the original line after its discount).',
     inputSchema: {
       input: z.string().describe('XML, JSON request body, or base64'),
       original: z.string().optional().describe('For a return only: the original invoice it was issued against (XML, body, or base64)'),

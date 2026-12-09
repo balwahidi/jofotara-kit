@@ -135,19 +135,26 @@ async function main(argv: string[]): Promise<number> {
         ? positionals.map((file) => ({ file, content: readFileSync(file, 'utf8') }))
         : [{ file: '<stdin>', content: await readStdin() }];
       const results = [];
+      let unusable = false;
       for (const { file, content } of inputs) {
         try {
           results.push({ file, ...validate(content, context) });
         } catch (e) {
           if (!(e instanceof ReturnContextError)) throw e;
-          const at = e.code.startsWith('previous-') && e.index !== undefined ? previousFiles[e.index]
-            : e.code === 'not-a-return' ? file : values.original;
+          // A file that is not a return is skipped; the other files are still checked and reported.
+          if (e.code === 'not-a-return') {
+            console.error(`validate: ${file}: ${e.message}`);
+            unusable = true;
+            continue;
+          }
+          const at = e.code.startsWith('previous-') && e.index !== undefined ? previousFiles[e.index] : values.original;
           console.error(`validate: ${at}: ${e.message}`);
           return 2;
         }
       }
       if (values.json) console.log(JSON.stringify(results, null, 2));
       else results.forEach((r) => printReport(r.file, r));
+      if (unusable) return 2;
       return results.every((r) => r.ok) ? 0 : 1;
     }
     case 'build': {

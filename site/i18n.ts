@@ -2,6 +2,9 @@ import type { DivisionKey } from './divisions.ts';
 
 import type { ReturnContextErrorCode } from '../src/validate.ts';
 
+/** Why a return could not be compared: the validator's codes, plus checks the page makes itself. */
+export type ContextProblem = ReturnContextErrorCode | 'original-too-large' | 'previous-too-large' | 'failed';
+
 /** Arabic counted noun: 0, 1 and 2 have their own forms; 3–10 take the plural, 11 and up the singular accusative. */
 function arCount(n: number, forms: { zero: string; one: string; two: string; few: (n: number) => string; many: (n: number) => string }): string {
   if (n === 0) return forms.zero;
@@ -126,7 +129,10 @@ const en = {
     'previous-unreadable': (n: number) => `Earlier return ${n} could not be read. Paste its XML, request body or base64.`,
     'previous-not-return': (n: number) => `Earlier return ${n} is an invoice (388), not a return (381).`,
     'previous-other-invoice': (n: number) => `Earlier return ${n} was issued against a different invoice, not this original.`,
-  } as Record<ReturnContextErrorCode, (n: number) => string>,
+    'original-too-large': () => 'The original invoice is larger than 5 MB.',
+    'previous-too-large': (n: number) => `Earlier return ${n} is larger than 5 MB.`,
+    failed: () => 'The checker stopped on these documents, possibly because one is nested too deeply.',
+  } as Record<ContextProblem, (n: number) => string>,
   contextIgnored: 'The return was checked on its own; fix the problem shown under the original invoice and earlier returns to compare them.',
   checkedAgainst: (id: string, n: number) =>
     `Checked against original invoice ${id} and ${n === 0 ? 'no' : n} earlier ${n === 1 ? 'return' : 'returns'}.`,
@@ -268,6 +274,9 @@ const ar: Strings = {
     'previous-unreadable': (n) => `تعذّرت قراءة الإرجاع السابق ${n}. الصق نص XML أو جسم الطلب أو base64.`,
     'previous-not-return': (n) => `الإرجاع السابق ${n} فاتورة (388) وليس إرجاعاً (381).`,
     'previous-other-invoice': (n) => `الإرجاع السابق ${n} صادر عن فاتورة أخرى غير هذه الفاتورة الأصلية.`,
+    'original-too-large': () => 'الفاتورة الأصلية أكبر من 5 ميغابايت.',
+    'previous-too-large': (n) => `الإرجاع السابق ${n} أكبر من 5 ميغابايت.`,
+    failed: () => 'توقّف الفاحص عند هذه المستندات، ربما لأن أحدها متداخل بعمق كبير.',
   },
   contextIgnored: 'فُحص الإرجاع وحده. عالِج المشكلة المذكورة في قسم الفاتورة الأصلية والإرجاعات السابقة لتتمّ المقارنة.',
   checkedAgainst: (id, n) => `فُحص مقابل الفاتورة الأصلية ⁦${id}⁩ ${arEarlier(n)}.`,

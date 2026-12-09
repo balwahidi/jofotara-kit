@@ -2,14 +2,15 @@ import { RULES, RULE_MAP } from '../src/rules.ts';
 import type { Rule, RuleId } from '../src/rules.ts';
 import { TEMPLATES, TEMPLATE_ORIGINALS } from '../src/templates.ts';
 import { ReturnContextError, validate } from '../src/validate.ts';
-import type { Finding, InvoiceSummary, Report, ReturnContextErrorCode } from '../src/validate.ts';
+import type { Finding, InvoiceSummary, Report } from '../src/validate.ts';
 import { DIVISIONS, RULE_COUNTS, divisionOf, faultyInvoice, faultyReturn } from './divisions.ts';
 import type { DivisionKey } from './divisions.ts';
 import { STRINGS } from './i18n.ts';
-import type { Lang, Strings } from './i18n.ts';
+import type { ContextProblem, Lang, Strings } from './i18n.ts';
 import { RETURN_CONTEXT_RULES, plainReport } from './report.ts';
 
 const MAX_BYTES = 5 * 1024 * 1024;
+const tooBig = (text: string) => text.length > MAX_BYTES / 3 && new Blob([text]).size > MAX_BYTES;
 const LANG_KEY = 'jofotara-kit.lang';
 /** Each example is a document, and for returns the invoice it returns from and any earlier returns. */
 interface Example {
@@ -60,7 +61,7 @@ interface Previous {
 const previous: Previous[] = [];
 let previousSerial = 0;
 /** Why the context couldn't be used: shown under the original (index undefined) or under earlier return `index`. */
-let contextError: { code: ReturnContextErrorCode; index?: number } | undefined;
+let contextError: { code: ContextProblem; index?: number } | undefined;
 
 let lang: Lang = pickLang();
 let t: Strings = STRINGS[lang];
@@ -552,7 +553,7 @@ function check() {
   clearTimeout(timer);
   const value = input.value;
   if (value.trim() === '') current = undefined;
-  else if (new Blob([value]).size > MAX_BYTES) {
+  else if (tooBig(value)) {
     current = undefined;
     setMessage('tooLarge');
     render();
@@ -578,11 +579,15 @@ function check() {
 /** Compare a return with its original and earlier returns; on an unusable context keep the plain result and say why. */
 function checkWithContext(value: string): typeof contextError {
   const filled = previous.map((p, i) => ({ i, value: p.textarea.value })).filter((p) => p.value.trim() !== '');
+  // The same 5 MB limit as the document itself, so a huge paste cannot stall every check.
+  if (tooBig(original.value)) return { code: 'original-too-large' };
+  const big = filled.find((p) => tooBig(p.value));
+  if (big) return { code: 'previous-too-large', index: big.i };
   try {
     current = validate(value, { original: original.value, previousReturns: filled.map((p) => p.value) });
     return undefined;
   } catch (e) {
-    if (!(e instanceof ReturnContextError)) return undefined;
+    if (!(e instanceof ReturnContextError)) return { code: 'failed' };
     // The validator counts only the earlier returns it was given; map back to the box on screen.
     const index = e.index === undefined ? undefined : filled[e.index]?.i;
     return { code: e.code, index };

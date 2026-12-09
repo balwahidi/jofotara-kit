@@ -83,6 +83,15 @@ describe('cli validate against an original', () => {
     assert.equal(run(['validate', files.r2, '--previous', files.r1]).status, 2);
   });
 
+  it('still reports the returns in a batch when one file is not a return', () => {
+    const r = run(['validate', files.inv, files.r1, '--original', files.inv, '--json']);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /ctx-inv\.xml: Only a return/);
+    const reports = JSON.parse(r.stdout);
+    assert.deepEqual(reports.map((x: { file: string }) => x.file), [files.r1]);
+    assert.equal(reports[0].checkedAgainst.original.id, 'INV-1');
+  });
+
   it('template --original prints the invoice a return sample was issued against', () => {
     const ret = run(['template', 'credit-note']).stdout;
     const orig = run(['template', 'credit-note', '--original']);
